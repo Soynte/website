@@ -212,13 +212,14 @@ async function load(kind,list){busy=true;let stopped=false;const prog=m=>say(m,"
    persist();await wait(750)}}
  busy=false;draw();say((stopped?"Stopped. ":"")+`Added ${k}.`+(fail?` ${fail} anime couldn't be looked up${err?" ("+err+")":""}. Try them again in a minute.`:""))}
 /* built-in YouTube links: [anime, song, artist, video id] */
-const POP={op:[["Attack on Titan","Guren no Yumiya","Linked Horizon","NgU7SseSim4"],["Demon Slayer","Gurenge","LiSA","pmanD_s7G3U"],["Jujutsu Kaisen","Kaikai Kitan","Eve","GwaRztMaoY0"],["Fullmetal Alchemist: Brotherhood","again","YUI","45yi7bopMu0"],["Death Note","the WORLD","NIGHTMARE","Bt3D3Ca9nww"],["Frieren","Yuusha","YOASOBI","JPDj8kVtf94"],["Oshi no Ko","Idol","YOASOBI","ZYlaUrj2Zkk"],["Chainsaw Man","KICK BACK","Kenshi Yonezu","dFlDRhvM4L0"],["Tokyo Ghoul","unravel","TK from Ling tosite sigure","7aMOurgDB-o"],["Naruto Shippuden","Silhouette","KANA-BOON","zVgKnfN9i34","OP16"],["One Piece","We Are!","Hiroshi Kitadani","TFDDwEQhexs"]],
-ed:[["Attack on Titan","Utsukushiki Zankoku na Sekai","Yoko Hikasa","QBlYYOsdG-U"],["Demon Slayer","from the edge","FictionJunction feat. LiSA","_dYk_7enHo0"],["Jujutsu Kaisen","LOST IN PARADISE","ALI feat. AKLO","6riDJMI-Y8U"],["Fullmetal Alchemist: Brotherhood","Uso","SID","Jzfd-jQDCZI"],["Death Note","Alumina","NIGHTMARE","pBiFmadbQg8"],["Frieren","Anytime Anywhere","milet","DWtwVTDtR7Y"],["Oshi no Ko","Mephisto","QUEEN BEE","OHV54oW82Nk"],["Chainsaw Man","CHAINSAW BLOOD","Vaundy","725KBI_r2A0"],["Tokyo Ghoul","Seijatachi","People In The Box","URRuuD5zckA"],["Naruto Shippuden","Nagareboshi","HOME MADE Kazoku","5Q-l7Z259rA"],["One Piece","Memories","Maki Otsuki","2FJlbPqka3M"]]};
+const DEAD=new Set(["NgU7SseSim4", "45yi7bopMu0", "JPDj8kVtf94", "_dYk_7enHo0", "Jzfd-jQDCZI", "DWtwVTDtR7Y", "OHV54oW82Nk", "725KBI_r2A0", "URRuuD5zckA", "5Q-l7Z259rA", "2FJlbPqka3M"]);
+const POP={op:[["Attack on Titan","Guren no Yumiya","Linked Horizon",""],["Demon Slayer","Gurenge","LiSA","pmanD_s7G3U"],["Jujutsu Kaisen","Kaikai Kitan","Eve","GwaRztMaoY0"],["Fullmetal Alchemist: Brotherhood","again","YUI",""],["Death Note","the WORLD","NIGHTMARE","Bt3D3Ca9nww"],["Frieren","Yuusha","YOASOBI",""],["Oshi no Ko","Idol","YOASOBI","ZYlaUrj2Zkk"],["Chainsaw Man","KICK BACK","Kenshi Yonezu","dFlDRhvM4L0"],["Tokyo Ghoul","unravel","TK from Ling tosite sigure","7aMOurgDB-o"],["Naruto Shippuden","Silhouette","KANA-BOON","zVgKnfN9i34","OP16"],["One Piece","We Are!","Hiroshi Kitadani","TFDDwEQhexs"]],
+ed:[["Attack on Titan","Utsukushiki Zankoku na Sekai","Yoko Hikasa","QBlYYOsdG-U"],["Demon Slayer","from the edge","FictionJunction feat. LiSA",""],["Jujutsu Kaisen","LOST IN PARADISE","ALI feat. AKLO","6riDJMI-Y8U"],["Fullmetal Alchemist: Brotherhood","Uso","SID",""],["Death Note","Alumina","NIGHTMARE","pBiFmadbQg8"],["Frieren","Anytime Anywhere","milet",""],["Oshi no Ko","Mephisto","QUEEN BEE",""],["Chainsaw Man","CHAINSAW BLOOD","Vaundy",""],["Tokyo Ghoul","Seijatachi","People In The Box",""],["Naruto Shippuden","Nagareboshi","HOME MADE Kazoku",""],["One Piece","Memories","Maki Otsuki",""]]};
 const norm=s=>(s||"").toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
 const known=(kind,song)=>(POP[kind]||[]).find(p=>norm(p[1])==norm(song))?.[3]||"";
 $("popular").onclick=()=>{const k=S.cur;let n=0;for(const [anime,song,artist,yt,sl] of POP[k]){
   const o=B.items.find(x=>x.th&&norm(x.th.song)==norm(song));if(o){if(!o.th.yt)o.th.yt=yt;continue}
-  const slug=sl||k.toUpperCase()+"1";B.items.push({id:uid(),z:"pool",t:`${anime} ${slug} · ${song}`,img:`https://i.ytimg.com/vi/${yt}/hqdefault.jpg`,th:{anime,slug,song,artist,video:"",yt}});n++}
+  const slug=sl||k.toUpperCase()+"1";B.items.push({id:uid(),z:"pool",t:`${anime} ${slug} · ${song}`,img:yt?`https://i.ytimg.com/vi/${yt}/hqdefault.jpg`:undefined,th:{anime,slug,song,artist,video:"",yt}});n++}
  draw();say(n?`Added ${n}. Press ▶ to play.`:"You already have all of these.")};
 /* player: ad-free AnimeThemes first, YouTube as backup; dead videos are skipped */
 let ytReady=null;
@@ -236,10 +237,26 @@ async function themesFor(aid){let r=null;
 /* YouTube search for a song that has no link yet (needs the free API key) */
 const ytQ=t=>[t.anime,t.slug.replace("OP","opening ").replace("ED","ending "),t.song].join(" ");
 const PEND=new WeakMap();
-function ytFind(x){const t=x.th;if(t.yt)return Promise.resolve("");if(!key())return Promise.resolve("nokey");
- if(PEND.has(t))return PEND.get(t);const pr=(async()=>{try{const r=await fetch("https://www.googleapis.com/youtube/v3/search?part=id&type=video&videoEmbeddable=true&maxResults=1&q="+encodeURIComponent(ytQ(t))+"&key="+encodeURIComponent(key())),j=await r.json();
+const BADT=/lyric|cover|react|amv|shorts?\b|#short|full ver|full size|full song|piano|remix|instrumental|karaoke|8d|slowed|nightcore|tiktok|ost\b|mashup|live\b|guitar|drum|violin|dance|parody|gameplay|trailer|teaser|ending|\bed\s?\d|sub(?:s|bed)?\b|ai |русск|reverse|speed|extended|loop|1 hour/i;
+const OFFC=/crunchyroll|aniplex|toho|muse|funimation|viz|netflix|kadokawa|pony canyon|lantis|sony|toei|pierrot|mappa|studio|bandai|warner|disney|gkids|anime limited|anime network|official|animelab|tv ?tokyo|nippon|avex|king records|universal|victor|columbia|nbc|shueisha|square enix|kodansha|ufotable|wit|bones|madhouse|cloverworks/i;
+const secs=d=>{const m=(d||"").match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/)||[];return (+m[1]||0)*3600+(+m[2]||0)*60+(+m[3]||0)};
+/* picks the real opening/ending: 1:00-2:30 long, embeddable, not lyrics/covers/shorts, official or creditless uploads first */
+function ytFind(x,skip){const t=x.th;if(t.yt&&!skip)return Promise.resolve("");if(!key())return Promise.resolve("nokey");
+ if(PEND.has(t))return PEND.get(t);const ty=t.slug.startsWith("ED")?"ending":"opening",k=encodeURIComponent(key());
+ const pr=(async()=>{try{
+  const r=await fetch("https://www.googleapis.com/youtube/v3/search?part=id&type=video&videoEmbeddable=true&videoDuration=short&maxResults=10&q="+encodeURIComponent(`${t.anime} ${t.slug.replace(/^(OP|ED)/,ty+" ")} ${t.song} creditless`)+"&key="+k),j=await r.json();
   if(!r.ok)throw Error((j.error?.message||"YouTube refused the request.").replace(/<[^>]*>/g,""));
-  const id=j.items?.[0]?.id?.videoId;if(!id)return"none";t.yt=id;persist();return""}catch(e){return e.message}finally{PEND.delete(t)}})();PEND.set(t,pr);return pr}
+  const ids=(j.items||[]).map(i=>i.id.videoId).filter(i=>i&&i!=skip);if(!ids.length)return"none";
+  const r2=await fetch("https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,status&id="+ids.join(",")+"&key="+k),j2=await r2.json();
+  if(!r2.ok)throw Error((j2.error?.message||"YouTube refused the request.").replace(/<[^>]*>/g,""));
+  const A=norm(t.anime).slice(0,12),S=norm(t.song);let best=null,bs=0;
+  for(const v of j2.items||[]){if(v.id==skip)continue;const ti=v.snippet.title,n=norm(ti),d=secs(v.contentDetails.duration);
+   if(v.status&&v.status.embeddable===false||v.status?.privacyStatus&&v.status.privacyStatus!="public")continue;
+   if(d<60||d>150||BADT.test(ti))continue;
+   let sc=0;if(OFFC.test(v.snippet.channelTitle))sc+=3;if(/creditless|non.?credit|\bncop\b|\bnced\b|clean/i.test(ti))sc+=2;
+   if(new RegExp(ty=="ending"?"ending|\\bed\\b":"opening|\\bop\\b","i").test(ti))sc+=2;if(S&&n.includes(S))sc+=2;if(A&&n.includes(A))sc+=2;sc-=Math.abs(d-90)/60;
+   if(sc>bs){bs=sc;best=v.id}}
+  if(!best||bs<3)return"none";t.yt=best;t.v=2;persist();return""}catch(e){return e.message}finally{PEND.delete(t)}})();PEND.set(t,pr);return pr}
 const ytWhy=c=>c=="nokey"?"This song has no YouTube link yet. Add your free YouTube key with 🔑 under More options (or 🔎 Find all YouTube links), or paste a link.":c=="none"?"YouTube had no result for this song. Paste a link under More options.":"YouTube search failed: "+c;
 async function mount(box,x,note,first,hold){const t=x.th,me=box._run={},live=()=>box._run==me&&box.isConnected;let want=!hold,media=null;
  box._play=()=>{want=true;media?.play()};box._pause=()=>{want=false;media?.pause()};
@@ -252,7 +269,7 @@ async function mount(box,x,note,first,hold){const t=x.th,me=box._run={},live=()=
  if(!live())return;
  const vars={autoplay:want?1:0};if(t.from)vars.start=t.from;if(t.to)vars.end=t.to;
  new YT.Player(d,{videoId:t.yt,playerVars:vars,events:{onReady:e=>{if(!live())return;const q=e.target;media={play:()=>q.playVideo(),pause:()=>q.pauseVideo()};want?q.playVideo():q.pauseVideo()},onStateChange:e=>{if(e.data==1&&!want)e.target.pauseVideo()},
-  onError:e=>{if(!live())return;const w=el("div");w.style.cssText="display:grid;place-content:center;justify-items:center;gap:10px;text-align:center;padding:10px";w.append(btn("Find another on YouTube",async()=>{t.yt="";const c=await ytFind(x);c?note(ytWhy(c)):mount(box,x,note,first)}));box.replaceChildren(w);
+  onError:e=>{if(!live())return;const w=el("div");w.style.cssText="display:grid;place-content:center;justify-items:center;gap:10px;text-align:center;padding:10px";w.append(btn("Find another on YouTube",async()=>{const c=await ytFind(x,t.yt||"x");c?note(ytWhy(c)):mount(box,x,note,first)}));box.replaceChildren(w);
    note([100,101,150].includes(e.data)?"That YouTube video is private, deleted or can't be embedded.":"That YouTube video wouldn't play.")}}})}
 /* player */
 const ytId=s=>(s.match(/(?:youtu\.be\/|[?&]v=|embed\/|shorts\/)([\w-]{11})/)||[])[1]||"";
@@ -263,12 +280,12 @@ function play(x){const t=x.th,q=[t.anime,t.slug.replace("OP","opening ").replace
  function yt(){mount(screen,x,say2)}
  
  const inp=el("input","field grow");inp.placeholder="Paste a YouTube link for this song";
- r1.append(inp,btn("Use link",()=>{const id=ytId(inp.value);if(!id){info.textContent="That doesn't look like a YouTube link.";return}t.yt=id;persist();yt()}));
+ r1.append(inp,btn("Use link",()=>{const id=ytId(inp.value);if(!id){info.textContent="That doesn't look like a YouTube link.";return}t.yt=id;t.v=1;persist();yt()}));
  const a=el("a","btn","Search on YouTube");a.href="https://www.youtube.com/results?search_query="+encodeURIComponent(q);a.target="_blank";a.rel="noopener";a.style.cssText="color:inherit;text-decoration:none";
  r2.append(a,btn("Find another on YouTube",()=>auto()),btn("🔑 API key",()=>{r3.hidden=!r3.hidden}));
  async function auto(){if(!key()){r3.hidden=false;more.open=true;info.textContent="Automatic search needs a free YouTube Data API key. Add it below once.";return}
    if(location.protocol=="file:"){info.textContent="YouTube only plays on the hosted site.";return}
-   screen.replaceChildren();info.textContent="Searching YouTube...";t.yt="";const c=await ytFind(x);if(!P.isConnected)return;c?info.textContent=ytWhy(c):yt()}
+   screen.replaceChildren();info.textContent="Searching YouTube...";const c=await ytFind(x,t.yt||"x");if(!P.isConnected)return;c?info.textContent=ytWhy(c):yt()}
  const r3=el("div","row"),ki=el("input","field grow");ki.type="password";ki.placeholder="YouTube Data API key (stays in this browser)";r3.hidden=true;
  r3.append(ki,btn("Save key",()=>{try{localStorage.setItem("shelfrank_yt",ki.value.trim());r3.hidden=true;if(t.yt)yt();else auto();}catch{info.textContent="This browser wouldn't save the key."}}));
  const r4=el("div","row"),ts=el("input","field"),te=el("input","field"),sec=v=>{const a=v.trim();return/^\d+(:\d{1,2})?$/.test(a)?a.split(":").reduce((m,n)=>m*60+ +n,0):a?NaN:0},fmt=n=>n?Math.floor(n/60)+":"+String(n%60).padStart(2,"0"):"";
@@ -278,7 +295,7 @@ function play(x){const t=x.th,q=[t.anime,t.slug.replace("OP","opening ").replace
  const more=el("details","more");more.append(el("summary",null,"More options (change video, start and end time)"),r4,r2,r1,r3);P.append(el("h3",null,(t.song||t.slug)+(t.artist?" — "+t.artist:"")),el("p","mut",t.anime+" · "+t.slug),screen,info,more);open_(P);mount(screen,x,say2)}
 /* bulk YouTube lookup */
 $("findAll").onclick=()=>{if(busy){say("Wait for the current lookup to finish.");return}
- const L=B.items.filter(x=>x.th&&!x.th.yt),info=el("p","mut"),r=el("div","row"),ki=el("input","field grow");
+ const L=B.items.filter(x=>x.th&&(!x.th.yt||(!x.th.v&&x.th.yt!=known(S.cur,x.th.song)))),info=el("p","mut"),r=el("div","row"),ki=el("input","field grow");
  ki.type="password";ki.placeholder=key()?"API key saved (paste a new one to replace it)":"Paste your YouTube Data API key";
  let stop=false;
  const go=btn(`Find links for ${L.length} songs`,async()=>{
@@ -286,13 +303,11 @@ $("findAll").onclick=()=>{if(busy){say("Wait for the current lookup to finish.")
   if(ki.value.trim()){try{localStorage.setItem("shelfrank_yt",ki.value.trim())}catch{info.textContent="This browser wouldn't save the key.";return}ki.value=""}
   if(!key()){info.textContent="Paste your API key first.";return}
   go.disabled=busy=true;let found=0,none=0,end="";onClose=()=>{stop=true};
-  for(const [i,x] of L.entries()){if(stop)break;if(x.th.yt)continue;
+  for(const [i,x] of L.entries()){if(stop)break;if(x.th.v==2)continue;
    info.textContent=`Searching ${i+1} of ${L.length}: ${x.t}. Close this to stop.`;
-   const t=x.th,q=[t.anime,t.slug.replace("OP","opening ").replace("ED","ending "),t.song].join(" ");
-   try{const res=await fetch("https://www.googleapis.com/youtube/v3/search?part=id&type=video&videoEmbeddable=true&maxResults=1&q="+encodeURIComponent(q)+"&key="+encodeURIComponent(key())),j=await res.json();
-    if(!res.ok)throw Error((j.error?.message||"YouTube refused the request.").replace(/<[^>]*>/g,""));
-    const id=j.items?.[0]?.id?.videoId;if(id){t.yt=id;found++;persist()}else none++
-   }catch(e){end=/quota/i.test(e.message)?"You've used up today's free searches. Run this again tomorrow and it'll pick up where it stopped.":"Stopped: "+e.message;break}
+   const c=await ytFind(x,x.th.yt||"x");
+   if(!c)found++;else if(c=="none")none++;
+   else{end=/quota/i.test(c)?"You've used up today's free searches. Run this again tomorrow and it'll pick up where it stopped.":"Stopped: "+c;break}
    await wait(250)}
   busy=go.disabled=false;onClose=null;
   const m=`Saved ${found} links.`+(none?` ${none} had no result.`:"")+(end?" "+end:"");info.textContent=m;say(m)},"pri");
@@ -300,7 +315,7 @@ $("findAll").onclick=()=>{if(busy){say("Wait for the current lookup to finish.")
   go.textContent="Save key";go.onclick=()=>{const v=ki.value.trim();if(!v){info.textContent="Paste your API key first.";return}
    try{localStorage.setItem("shelfrank_yt",v);ki.value="";info.textContent="Key saved."}catch{info.textContent="This browser wouldn't save the key."}};
   info.textContent=n?`All ${n} ${what} on this tab already have a YouTube link. Add more with "Get ${what} from my anime", then come back.`:`You don't have any ${what} here yet. Close this and click "Get ${what} from my anime" first.`}
- r.append(go);open_(el("h3",null,"🔎 Find all YouTube links"),el("p","mut","Searches YouTube for every song on this tab that has no link yet and saves the top result. A free key covers about 100 songs a day. Songs always play from YouTube."),ki,r,info);ki.style.width="100%"};
+ r.append(go);open_(el("h3",null,"🔎 Find all YouTube links"),el("p","mut","Searches YouTube for every song on this tab that has no link yet (and re-checks links an earlier search found) and keeps only the real opening or ending: 1 to 2.5 minutes long, no lyric videos, covers or Shorts, official and creditless uploads first. A free key covers about 100 songs a day. Songs always play from YouTube."),ki,r,info);ki.style.width="100%"};
 /* autorank, undo */
 function snapshot(){before={b:S.cur,z:B.items.map(x=>[x.id,x.z])};$("undo").hidden=false}
 $("auto").onclick=()=>{const n=B.tiers.length,L=visible().filter(x=>x.sc>0);
@@ -404,6 +419,7 @@ $("save").onclick=async()=>{const W=1000,L=110,w=96,h=134,g=8,per=Math.floor((W-
  const im=el("img","out");im.alt="Your tier list";im.src=c.toDataURL("image/png");open_(im,el("p","mut","Right-click (or long-press on a phone) the picture to save it."))};
 function start(d){let o=d&&(d.boards||d.tiers)?d:null;if(!o)try{o=JSON.parse(localStorage.getItem("shelfrank"))}catch{}
  S=fresh();if(o?.boards)S=o;else if(o?.tiers)S.boards.anime={title:o.title,tiers:o.tiers,items:o.items||[]};
+for(const b of Object.values(S.boards))for(const x of b.items)if(x.th&&DEAD.has(x.th.yt)){x.th.yt="";delete x.th.v}
  draw()}
 window.claude?.hot?.snapshot?.(()=>S);
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);

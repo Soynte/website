@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shelfrank</title>
+<meta name="claude:search" content="An anime tier list maker with boards for anime, openings, endings and characters. Drag cards into S to F tiers, autorank by score, run a versus mode, filter by status, genre and year, and get watch-next picks. Dark look with bright tier colors.">
+<style>
+:root{--bg:#0d0e15;--panel:#181a26;--ink:#f3f1ea;--mut:#9a9caf;--acc:#ff5d73;--line:#363949}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;color:var(--ink);font:15px system-ui,sans-serif;min-height:100vh;background:radial-gradient(900px 420px at 15% -10%,#ff5d7322,transparent),radial-gradient(900px 420px at 95% 0,#7c5cff22,transparent),var(--bg)}
+button,input,textarea,select{font:inherit;color:inherit}
+button,.btn,select,.field{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:8px 13px}
+button,.btn,select{cursor:pointer}button:hover,.btn:hover{border-color:var(--acc)}
+.on,.pri{background:var(--acc)!important;border-color:var(--acc)!important;color:#111;font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>header,main{max-width:1050px;margin:auto;padding:8px 16px}header{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding-top:16px}h1{margin:0;font-size:26px}h1 b{color:var(--acc)}header .sp{flex:1}</style>
+<header><h1>Shelf<b>rank</b></h1><span class="sp"></span><button id="versus">⚔️ Versus</button><button id="auto">✨ Autorank</button><button id="next">🍿 Watch next</button><button id="undo" hidden>Undo</button><button id="addTier">+ Tier</button><button id="reset">Reset</button><button id="save" class="pri">Save image</button></header>
+<main>
+<style>#title{width:100%;background:none;border:0;font-size:20px;font-weight:600;padding:6px 0;outline:none}
+.tier{display:flex;background:var(--panel);border:1px solid #ffffff0d;border-radius:14px;margin-bottom:8px;overflow:hidden;min-height:120px}
+.lab{width:84px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#111}
+.lab input[type=text]{width:100%;background:none;border:0;text-align:center;font-size:26px;font-weight:800;color:#111}
+.lab div{display:flex;gap:2px;align-items:center}.lab button{background:none;border:0;color:#111;padding:2px 3px}.lab input[type=color]{width:20px;height:20px;border:0;padding:0;background:none}
+.zone{flex:1;display:flex;flex-wrap:wrap;gap:6px;padding:6px;align-content:flex-start;min-width:0;border-radius:10px;transition:background .15s}
+.zone.over{background:#ff5d7314}
+.it{width:76px;height:106px;border-radius:8px;background:#2c3042 center/cover;display:flex;align-items:flex-end;position:relative;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden;box-shadow:0 3px 10px #0008}
+.it span{width:100%;font-size:11px;line-height:1.2;padding:4px;background:#000b;overflow-wrap:anywhere;max-height:100%;overflow:hidden;transition:opacity .15s}
+.it.img:not(.song) span{opacity:0}.it.img:hover span,.it.img:active span{opacity:1}
+.it i{position:absolute;top:2px;background:#000c;border-radius:50%;width:24px;height:24px;text-align:center;line-height:23px;font-style:normal;font-size:12px;cursor:pointer}
+.it .x{right:2px;opacity:0}.it:hover .x{opacity:1}@media (hover:none){.it .x{opacity:.8}}.it .p{left:2px}
+.it.src{display:none}.slot{width:76px;height:106px;border-radius:8px;border:2px dashed var(--acc);background:#ff5d7318}
+.ghost{position:fixed;left:0;top:0;pointer-events:none;z-index:9;box-shadow:0 12px 28px #000c;cursor:grabbing}</style>
+<div class="row" id="boards"></div>
+<input id="title" aria-label="List title">
+<div id="tiers"></div>
+<style>.tray{margin-top:16px;background:var(--panel);border:1px solid #ffffff0d;border-radius:16px;padding:12px}.tray h2{font-size:14px;margin:0;color:var(--mut)}#pool{min-height:122px;padding:6px 0}
+.tabs button{padding:6px 12px;font-size:13px}.field,textarea{background:var(--bg);min-width:0}.grow{flex:1;min-width:180px!important}
+textarea{border:1px solid var(--line);border-radius:12px;padding:8px}small,.mut{color:var(--mut)}
+#msg{position:sticky;bottom:8px;background:#000d;border-radius:10px;padding:8px 12px;font-size:13px;z-index:5}#msg:empty{display:none}</style>
+<div class="tray"><h2>Unranked</h2>
+<div id="statusBox"><div class="row tabs" id="tabs"></div><small>Pick as many as you like.</small>
+<div class="row"><select id="genre"><option value="">All genres</option></select><select id="from"><option value="">From any year</option></select><select id="to"><option value="">To any year</option></select></div></div>
+<div class="row"><input id="q" class="field grow" type="search" placeholder="Search"><button id="az">Sort A–Z</button></div>
+<div class="zone" id="pool"></div><p id="empty" class="mut" hidden>Nothing unranked here.</p>
+<div id="animeAdd">
+<div class="row"><input id="user" class="field grow" placeholder="AniList username"><button id="ani">Import from AniList</button><label class="btn">Import MyAnimeList .xml<input id="mal" type="file" accept=".xml" hidden></label></div></div>
+<div id="srcAdd" class="row" hidden><button id="pick" class="pri"></button><button id="popular"></button></div>
+<div class="row"><textarea id="names" class="grow" rows="2" placeholder="Or type names, one per line"></textarea><button id="add">Add</button>
+<label class="btn">Add images<input id="imgs" type="file" accept="image/*" multiple hidden></label></div>
+</div>
+<p id="msg" role="status"></p>
+</main>
+<style>#modal{position:fixed;inset:0;background:#000d;display:none;place-items:center;padding:16px;z-index:20}#modal.on{display:grid}
+#box{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;width:min(760px,100%);max-height:92vh;overflow:auto}
+#box h3{margin:0 0 10px}#box img.out{max-width:100%;display:block;margin:auto}
+.duel{display:grid;grid-template-columns:1fr 1fr;gap:12px}.duel button{border-radius:16px;padding:10px}.duel .pic{aspect-ratio:2/3;max-height:48vh;margin:0 auto 8px;border-radius:10px;background:#2c3042 center/cover}
+.duel>div{display:flex;flex-direction:column;gap:6px}
+.list label{display:flex;gap:10px;align-items:center;padding:6px;border-radius:8px}.list label:hover{background:#ffffff0a}
+.rec{display:flex;gap:12px;align-items:center;margin:10px 0}.rec div:first-child{width:56px;height:80px;flex:none;border-radius:8px;background:#2c3042 center/cover}
+#player video,#player iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:10px;background:#000;display:block}</style>
+<div id="modal"><div id="box"><div id="content"></div><div class="row"><button id="close">Close</button></div></div></div>
+<script>
+const $=i=>document.getElementById(i),uid=()=>Math.random().toString(36).slice(2),wait=ms=>new Promise(r=>setTimeout(r,ms));
+const BOARDS=[["anime","Anime"],["op","Openings"],["ed","Endings"],["char","Characters"]];
+const mkBoard=(title,items=[])=>({title,tiers:[["S","#ff6b6b"],["A","#ff9f5a"],["B","#ffd166"],["C","#a8e06c"],["D","#5ec8d8"],["F","#a78bfa"]].map(([n,c])=>({id:uid(),n,c})),items});
+const fresh=()=>({cur:"anime",boards:{anime:mkBoard("My anime tier list"),op:mkBoard("My openings tier list"),ed:mkBoard("My endings tier list"),char:mkBoard("My characters tier list")}});
+let S,B,sel=new Set(),before=null,busy=false;
+function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+function btn(txt,f,cls){const b=el("button",cls,txt);b.onclick=f;return b}
+function say(t){$("msg").textContent=t}
+function persist(){try{localStorage.setItem("shelfrank",JSON.stringify(S))}catch{say("This browser couldn't save your list (storage is full or blocked). Save an image before you leave.")}}
+function open_(...nodes){$("content").replaceChildren(...nodes);$("modal").classList.add("on")}
+let onClose=null;
+function close_(){$("modal").classList.remove("on");$("content").replaceChildren();const f=onClose;onClose=null;f&&f()}
+$("close").onclick=close_;
+const TABS=[["CURRENT","Watching"],["COMPLETED","Completed"],["PLANNING","Planned"],["PAUSED","On hold"],["DROPPED","Dropped"]];
+const st=x=>x.s=="REPEATING"?"CURRENT":x.s;
+function matches(x){if(!(x.t||"").toLowerCase().includes($("q").value.trim().toLowerCase()))return false;
+ if(S.cur!="anime")return true;
+ if(sel.size&&!sel.has(st(x)))return false;
+ if($("genre").value&&!(x.g||[]).includes($("genre").value))return false;
+ const a=+$("from").value,b=+$("to").value;if((a||b)&&(!x.y||(a&&x.y<a)||(b&&x.y>b)))return false;return true}
+const visible=()=>B.items.filter(x=>x.z=="pool"&&matches(x));
+function fill(id,vals){const s=$(id),v=s.value;while(s.options.length>1)s.remove(1);vals.forEach(o=>s.add(new Option(o,o)));s.value=vals.map(String).includes(v)?v:""}
+function filter(){const P=B.items.filter(x=>x.z=="pool");let n=0;
+ for(const e of $("pool").querySelectorAll(".it")){const x=B.items.find(y=>y.id==e.dataset.id);e.hidden=!matches(x);n+=!e.hidden}
+ $("empty").hidden=n>0;const T=$("tabs");T.replaceChildren(btn("All "+P.length,()=>{sel.clear();filter()},sel.size?"":"on"));
+ for(const [id,name] of TABS)T.append(btn(name+" "+P.filter(x=>st(x)==id).length,()=>{sel.has(id)?sel.delete(id):sel.add(id);filter()},sel.has(id)?"on":""))}
+function draw(){B=S.boards[S.cur];const an=S.cur=="anime";
+ $("boards").replaceChildren(...BOARDS.map(([k,n])=>btn(n,()=>{S.cur=k;before=null;$("undo").hidden=true;$("q").value="";say("");draw()},k==S.cur?"on":"")));
+ $("statusBox").hidden=$("animeAdd").hidden=!an;$("srcAdd").hidden=an;$("next").hidden=$("auto").hidden=!an;
+ $("pick").textContent={op:"🎵 Get openings from my anime",ed:"🎵 Get endings from my anime",char:"👤 Get characters from my anime"}[S.cur]||"";
+ $("popular").hidden=!POP[S.cur];$("popular").textContent=S.cur=="ed"?"⭐ Add 11 popular endings":"⭐ Add 11 popular openings";
+ if(an){fill("genre",[...new Set(B.items.flatMap(x=>x.g||[]))].sort());const ys=[...new Set(B.items.map(x=>x.y).filter(Boolean))].sort((a,b)=>b-a);fill("from",ys);fill("to",ys)}
+ $("title").value=B.title;const T=$("tiers");T.replaceChildren();
+ B.tiers.forEach((t,i)=>{const r=el("div","tier"),l=el("div","lab");l.style.background=t.c;
+  const n=el("input");n.type="text";n.value=t.n;n.onchange=()=>{t.n=n.value;persist()};
+  const d=el("div"),c=el("input");c.type="color";c.value=t.c;c.onchange=()=>{t.c=c.value;draw()};
+  d.append(btn("↑",()=>{if(i){[B.tiers[i-1],B.tiers[i]]=[t,B.tiers[i-1]];draw()}}),c,btn("×",()=>{B.items.forEach(x=>{if(x.z==t.id)x.z="pool"});B.tiers.splice(i,1);draw()}));
+  l.append(n,d);const z=el("div","zone");z.dataset.z=t.id;r.append(l,z);T.append(r)});
+ $("pool").replaceChildren();$("pool").dataset.z="pool";
+ const Z=new Map([...document.querySelectorAll(".zone")].map(z=>[z.dataset.z,z]));
+ for(const x of B.items){const e=el("div","it"+(x.img?" img":"")+(x.th?" song":""));e.dataset.id=x.id;e.title=x.t||"";if(x.img)e.style.backgroundImage=`url("${x.img}")`;
+  if(x.t)e.append(el("span",null,x.t));
+  const k=el("i","x","×");k.onpointerdown=v=>v.stopPropagation();k.onclick=()=>{B.items=B.items.filter(y=>y!=x);draw()};e.append(k);
+  if(x.th){const p=el("i","p","▶");p.onpointerdown=v=>v.stopPropagation();p.onclick=()=>play(x);e.append(p)}
+  e.onpointerdown=v=>drag(v,e,x);
+  e.ondragover=v=>v.preventDefault();e.ondrop=async v=>{v.preventDefault();const f=v.dataTransfer.files[0];if(f&&f.type.startsWith("image/")){x.img=await shrink(f);draw()}};
+  (Z.get(x.z)||$("pool")).append(e)}
+ filter();persist()}
+/* dragging: a placeholder shows exactly where the card will land */
+function drag(v,e,x){if(v.button||!v.isPrimary)return;e.setPointerCapture(v.pointerId);
+ const b=e.getBoundingClientRect(),ox=v.clientX-b.left,oy=v.clientY-b.top,slot=el("div","slot");let g=null,px=v.clientX,py=v.clientY,raf=0;
+ function place(){g.style.transform=`translate(${px-ox}px,${py-oy}px) rotate(2deg)`;
+  const z=document.elementFromPoint(px,py)?.closest(".tier,.zone"),zone=z&&(z.classList.contains("tier")?z.querySelector(".zone"):z);
+  document.querySelectorAll(".over").forEach(q=>q.classList.toggle("over",q==zone));if(!zone)return;
+  if(slot.parentNode==zone){const r=slot.getBoundingClientRect();if(px>=r.left&&px<=r.right&&py>=r.top&&py<=r.bottom)return}
+  let ref=null;for(const c of zone.querySelectorAll(".it:not(.src):not([hidden])")){const r=c.getBoundingClientRect();if(py<r.top||(py<=r.bottom+3&&px<r.left+r.width/2)){ref=c;break}}
+  if(slot.parentNode!=zone||slot.nextSibling!=ref)zone.insertBefore(slot,ref)}
+ function loop(){const m=70,d=py<m?py-m:py>innerHeight-m?py-innerHeight+m:0;if(d){scrollBy(0,d/4);place()}raf=requestAnimationFrame(loop)}
+ const mv=p=>{px=p.clientX;py=p.clientY;if(!g){if(Math.hypot(px-v.clientX,py-v.clientY)<4)return;
+   g=e.cloneNode(true);g.classList.add("ghost");document.body.append(g);e.parentNode.insertBefore(slot,e);e.classList.add("src");raf=requestAnimationFrame(loop)}place()};
+ const end=p=>{e.onpointermove=e.onpointerup=e.onpointercancel=null;cancelAnimationFrame(raf);if(!g)return;g.remove();e.classList.remove("src");
+  if(p.type=="pointerup"&&slot.parentNode){let n=slot.nextElementSibling;while(n&&(n==e||!n.matches(".it")))n=n.nextElementSibling;
+   B.items.splice(B.items.indexOf(x),1);x.z=slot.parentNode.dataset.z;
+   const j=n?B.items.findIndex(y=>y.id==n.dataset.id):-1;j<0?B.items.push(x):B.items.splice(j,0,x)}
+  slot.remove();document.querySelectorAll(".over").forEach(q=>q.classList.remove("over"));draw()};
+ e.onpointermove=mv;e.onpointerup=e.onpointercancel=end}
+async function shrink(f){const m=await createImageBitmap(f),c=el("canvas");c.width=228;c.height=318;
+ const s=Math.max(228/m.width,318/m.height),w=m.width*s,h=m.height*s;c.getContext("2d").drawImage(m,(228-w)/2,(318-h)/2,w,h);return c.toDataURL("image/jpeg",.8)}
+/* imports */
+async function gql(query,variables){let r;
+ try{r=await fetch("https://graphql.anilist.co",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query,variables})})}catch{throw Error("Couldn't reach AniList. Check your connection, or wait a minute. This doesn't work at the Claude link, only in shelfrank.html.")}
+ if(r.status==429)throw Error("AniList is rate limiting. Wait a minute and try again.");
+ const j=await r.json().catch(()=>({}));if(!r.ok||!j.data)throw Error(r.status==404?"Not found on AniList. Check the username.":j.errors?.[0]?.message||"AniList didn't answer properly.");return j.data}
+const MF="id idMal genres seasonYear startDate{year} averageScore title{english romaji} coverImage{large}";
+const meta=m=>({aid:m.id,g:m.genres||[],y:m.seasonYear||m.startDate?.year||null,avg:m.averageScore||0});
+$("ani").onclick=async()=>{const n=$("user").value.trim(),b=$("ani");if(!n)return;b.disabled=true;say("Loading...");
+ try{const d=await gql(`query($n:String){MediaListCollection(userName:$n,type:ANIME){lists{entries{status score(format:POINT_100) media{${MF}}}}}}`,{n});
+  const A=S.boards.anime,have=new Map(A.items.map(x=>[x.t,x]));let k=0,u=0;
+  for(const l of d.MediaListCollection.lists)for(const {status:s,score:sc,media:m} of l.entries){const t=m.title.english||m.title.romaji,info={...meta(m),s,sc},o=have.get(t);
+   if(o){Object.assign(o,info);if(!o.img)o.img=m.coverImage.large;u++;continue}
+   const x={id:uid(),t,...info,img:m.coverImage.large,z:"pool"};have.set(t,x);A.items.push(x);k++}
+  draw();say(`Added ${k} anime, updated ${u}.`)}catch(e){say(e.message)}
+ b.disabled=false};
+async function enrichMal(){const L=S.boards.anime.items.filter(x=>x.mal&&!x.aid);
+ for(let i=0;i<L.length;i+=50){const c=L.slice(i,i+50),d=await gql(`query($i:[Int]){Page(perPage:50){media(idMal_in:$i,type:ANIME){${MF}}}}`,{i:c.map(x=>x.mal)});
+  for(const m of d.Page.media)for(const x of c)if(x.mal==m.idMal)Object.assign(x,meta(m),{img:x.img||m.coverImage.large});await wait(800)}}
+$("mal").onchange=async v=>{const f=v.target.files[0];if(!f)return;const d=new DOMParser().parseFromString(await f.text(),"text/xml"),a=[...d.querySelectorAll("anime series_title")],A=S.boards.anime;
+ for(const n of a){const P=n.parentElement,q=k=>P.querySelector(k)?.textContent.trim(),t=n.textContent.trim();
+  const info={s:{"Watching":"CURRENT","Completed":"COMPLETED","On-Hold":"PAUSED","Dropped":"DROPPED","Plan to Watch":"PLANNING"}[q("my_status")],sc:10*(+q("my_score")||0),mal:+q("series_animedb_id")||0},o=A.items.find(x=>x.t==t);
+  if(o)Object.assign(o,info);else A.items.push({id:uid(),t,...info,z:"pool"})}
+ v.target.value="";draw();if(!a.length){say("No anime found in that file. Use the unzipped .xml from MyAnimeList's export page.");return}
+ say(`Imported ${a.length} titles. Getting covers, genres and years...`);
+ try{await enrichMal();draw();say(`Imported ${a.length} titles.`)}catch(e){draw();say(`Imported ${a.length} titles, but couldn't get all covers and genres. ${e.message}`)}};
+/* openings, endings, characters */
+$("pick").onclick=()=>{if(busy)return;const src=S.boards.anime.items.filter(x=>x.aid);
+ if(!src.length){say("Import your list on the Anime tab first (if you imported before today, import it again).");return}
+ const h=el("h3",null,"Which anime?"),note=el("p","mut","Choose up to 25 at a time."),bar=el("div","row tabs"),L=el("div","list"),on=new Set();
+ const rows=src.map(x=>{const l=el("label"),c=el("input");c.type="checkbox";c.onchange=()=>{c.checked?on.add(x):on.delete(x);upd()};l.append(c,el("span",null,x.t));L.append(l);return{x,l,c}});
+ const go=btn("",()=>{const c=[...on].slice(0,25);close_();load(S.cur,c)},"pri");
+ function upd(){go.textContent=`Get them (${Math.min(on.size,25)})`;go.disabled=!on.size}
+ const picked=new Set();
+ for(const [id,name] of TABS){const b=btn(name,()=>{picked.has(id)?picked.delete(id):picked.add(id);b.classList.toggle("on");for(const r of rows)r.l.hidden=picked.size&&!picked.has(st(r.x))});bar.append(b)}
+ bar.append(btn("Select shown",()=>{for(const r of rows)if(!r.l.hidden&&on.size<25){r.c.checked=true;on.add(r.x)}upd()}));
+ upd();const foot=el("div","row");foot.append(go);open_(h,note,bar,foot,L)};
+async function load(kind,list){busy=true;const T=S.boards[kind],have=new Set(T.items.map(x=>x.key));let k=0,fail=0;
+ const add=(key,o)=>{if(have.has(key))return;have.add(key);T.items.push({id:uid(),key,z:"pool",...o});k++};
+ if(kind=="char"){for(let i=0;i<list.length;i+=5){say(`Looking up characters... ${i}/${list.length}`);
+   try{const d=await gql(`query($i:[Int]){Page(perPage:5){media(id_in:$i){characters(sort:[ROLE,RELEVANCE],perPage:15){nodes{id name{full} image{large}}}}}}`,{i:list.slice(i,i+5).map(x=>x.aid)});
+    for(const m of d.Page.media)for(const c of m.characters.nodes)add("c"+c.id,{t:c.name.full,img:c.image.large})}catch{fail+=Math.min(5,list.length-i)}
+   await wait(800)}
+ }else{const ty=kind.toUpperCase();for(const [i,a] of list.entries()){say(`Looking up ${a.t}... ${i+1}/${list.length}`);
+   try{const r=await fetch(`https://api.animethemes.moe/anime?filter[has]=resources&filter[site]=AniList&filter[external_id]=${a.aid}&include=animethemes.song.artists,animethemes.animethemeentries.videos`);
+    if(!r.ok)throw 0;const d=await r.json();
+    for(const an of d.anime||[])for(const t of an.animethemes||[])if(t.type==ty){const vid=(t.animethemeentries||[]).flatMap(e=>e.videos||[])[0]?.link||"";
+     add(`${a.aid}-${t.slug}`,{t:`${a.t} ${t.slug}${t.song?.title?" · "+t.song.title:""}`,img:a.img,th:{anime:a.t,slug:t.slug,song:t.song?.title||"",artist:(t.song?.artists||[]).map(z=>z.name).join(", "),video:vid,yt:known(kind,t.song?.title)}})}
+   }catch{fail++}
+   await wait(750)}}
+ busy=false;draw();say(`Added ${k}.`+(fail?` ${fail} anime couldn't be looked up. Try them again in a minute (lookups don't work at the Claude link, only in shelfrank.html).`:""))}
+/* built-in YouTube links: [anime, song, artist, video id] */
+const POP={op:[["Attack on Titan","Guren no Yumiya","Linked Horizon","NgU7SseSim4"],["Demon Slayer","Gurenge","LiSA","pmanD_s7G3U"],["Jujutsu Kaisen","Kaikai Kitan","Eve","GwaRztMaoY0"],["Fullmetal Alchemist: Brotherhood","again","YUI","45yi7bopMu0"],["Death Note","the WORLD","NIGHTMARE","Bt3D3Ca9nww"],["Frieren","Yuusha","YOASOBI","JPDj8kVtf94"],["Oshi no Ko","Idol","YOASOBI","ZYlaUrj2Zkk"],["Chainsaw Man","KICK BACK","Kenshi Yonezu","dFlDRhvM4L0"],["Tokyo Ghoul","unravel","TK from Ling tosite sigure","7aMOurgDB-o"],["Naruto Shippuden","Silhouette","KANA-BOON","zVgKnfN9i34","OP16"],["One Piece","We Are!","Hiroshi Kitadani","TFDDwEQhexs"]],
+ed:[["Attack on Titan","Utsukushiki Zankoku na Sekai","Yoko Hikasa","QBlYYOsdG-U"],["Demon Slayer","from the edge","FictionJunction feat. LiSA","_dYk_7enHo0"],["Jujutsu Kaisen","LOST IN PARADISE","ALI feat. AKLO","6riDJMI-Y8U"],["Fullmetal Alchemist: Brotherhood","Uso","SID","Jzfd-jQDCZI"],["Death Note","Alumina","NIGHTMARE","pBiFmadbQg8"],["Frieren","Anytime Anywhere","milet","DWtwVTDtR7Y"],["Oshi no Ko","Mephisto","QUEEN BEE","OHV54oW82Nk"],["Chainsaw Man","CHAINSAW BLOOD","Vaundy","725KBI_r2A0"],["Tokyo Ghoul","Seijatachi","People In The Box","URRuuD5zckA"],["Naruto Shippuden","Nagareboshi","HOME MADE Kazoku","5Q-l7Z259rA"],["One Piece","Memories","Maki Otsuki","2FJlbPqka3M"]]};
+const norm=s=>(s||"").toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
+const known=(kind,song)=>(POP[kind]||[]).find(p=>norm(p[1])==norm(song))?.[3]||"";
+$("popular").onclick=()=>{const k=S.cur;let n=0;for(const [anime,song,artist,yt,sl] of POP[k]){
+  const o=B.items.find(x=>x.th&&norm(x.th.song)==norm(song));if(o){if(!o.th.yt)o.th.yt=yt;continue}
+  const slug=sl||k.toUpperCase()+"1";B.items.push({id:uid(),z:"pool",t:`${anime} ${slug} · ${song}`,img:`https://i.ytimg.com/vi/${yt}/hqdefault.jpg`,th:{anime,slug,song,artist,video:"",yt}});n++}
+ draw();say(n?`Added ${n}. Press ▶ to play.`:"You already have all of these.")};
+/* player */
+const ytId=s=>(s.match(/(?:youtu\.be\/|[?&]v=|embed\/|shorts\/)([\w-]{11})/)||[])[1]||"";
+function key(){try{return localStorage.getItem("shelfrank_yt")||""}catch{return""}}
+function play(x){const t=x.th,q=[t.anime,t.slug.replace("OP","opening ").replace("ED","ending "),t.song].join(" "),P=el("div");P.id="player";
+ const info=el("p","mut"),screen=el("div"),r1=el("div","row"),r2=el("div","row");
+ function yt(){if(location.protocol=="file:"){info.textContent="YouTube blocks its player in files opened from your computer. It works once the site is hosted (e.g. Netlify).";return}
+  const f=el("iframe");f.src="https://www.youtube.com/embed/"+t.yt+"?autoplay=1"+(t.from?"&start="+t.from:"")+(t.to?"&end="+t.to:"");f.allow="autoplay; encrypted-media; fullscreen";f.referrerPolicy="strict-origin-when-cross-origin";screen.replaceChildren(f);info.textContent=""}
+ function theme(){if(!t.video){screen.replaceChildren();info.textContent="No video found for this one. Paste a YouTube link below.";return}
+  const v=el("video");v.src=t.video;v.controls=true;v.autoplay=true;v.onerror=()=>info.textContent="This video wouldn't load. Try a YouTube link.";screen.replaceChildren(v);info.textContent="Playing from AnimeThemes."}
+ const inp=el("input","field grow");inp.placeholder="Paste a YouTube link for this song";
+ r1.append(inp,btn("Use link",()=>{const id=ytId(inp.value);if(!id){info.textContent="That doesn't look like a YouTube link.";return}t.yt=id;persist();yt()}));
+ const a=el("a","btn","Search on YouTube");a.href="https://www.youtube.com/results?search_query="+encodeURIComponent(q);a.target="_blank";a.rel="noopener";a.style.cssText="color:inherit;text-decoration:none";
+ r2.append(a,btn("Find another on YouTube",()=>auto()),btn("🔑 API key",()=>{r3.hidden=!r3.hidden}),btn("AnimeThemes video",theme));
+ async function auto(){if(!key()){r3.hidden=false;info.textContent="Automatic search needs a free YouTube Data API key. Add it below once.";return}
+   if(location.protocol=="file:"){theme();info.textContent="YouTube only plays on the hosted site (Netlify). Playing from AnimeThemes for now.";return}
+   screen.replaceChildren();info.textContent="Searching YouTube...";try{const r=await fetch("https://www.googleapis.com/youtube/v3/search?part=id&type=video&videoEmbeddable=true&maxResults=1&q="+encodeURIComponent(q)+"&key="+encodeURIComponent(key())),j=await r.json();
+    const id=j.items?.[0]?.id?.videoId;if(!id)throw Error(j.error?.message||"No result.");if(!P.isConnected)return;t.yt=id;persist();yt()}catch(e){if(!P.isConnected)return;theme();info.textContent="YouTube search failed: "+e.message.replace(/<[^>]*>/g,"")+(t.video?" Playing from AnimeThemes instead.":"")}}
+ const r3=el("div","row"),ki=el("input","field grow");ki.type="password";ki.placeholder="YouTube Data API key (stays in this browser)";r3.hidden=true;
+ r3.append(ki,btn("Save key",()=>{try{localStorage.setItem("shelfrank_yt",ki.value.trim());r3.hidden=true;if(t.yt)yt();else auto();}catch{info.textContent="This browser wouldn't save the key."}}));
+ const r4=el("div","row"),ts=el("input","field"),te=el("input","field"),sec=v=>{const a=v.trim();return/^\d+(:\d{1,2})?$/.test(a)?a.split(":").reduce((m,n)=>m*60+ +n,0):a?NaN:0},fmt=n=>n?Math.floor(n/60)+":"+String(n%60).padStart(2,"0"):"";
+ ts.placeholder="Start (0:45)";te.placeholder="End (1:30)";ts.style.width=te.style.width="130px";ts.value=fmt(t.from);te.value=fmt(t.to);
+ r4.append(ts,te,btn("Play this part",()=>{const a=sec(ts.value),b=sec(te.value);if(isNaN(a)||isNaN(b)||(b&&b<=a)){info.textContent="Use times like 0:45 and 1:30, with the end after the start.";return}
+  if(!t.yt){info.textContent="Start and end times work on YouTube videos. Add a YouTube link first.";return}t.from=a;t.to=b;persist();yt()}));
+ P.append(el("h3",null,(t.song||t.slug)+(t.artist?" — "+t.artist:"")),el("p","mut",t.anime+" · "+t.slug),screen,info,r4,r2,r1,r3);open_(P);t.yt?yt():key()?auto():theme()}
+/* autorank, undo */
+function snapshot(){before={b:S.cur,z:B.items.map(x=>[x.id,x.z])};$("undo").hidden=false}
+$("auto").onclick=()=>{const n=B.tiers.length,L=visible().filter(x=>x.sc>0);
+ if(!n||!L.length){say(n?"No unranked anime with a score matches your filters.":"Add a tier first.");return}
+ snapshot();L.sort((a,b)=>b.sc-a.sc);B.items=B.items.filter(x=>!L.includes(x)).concat(L);
+ for(const x of L)x.z=B.tiers[x.sc>=90?0:Math.min(n-1,Math.ceil((90-x.sc)/10))].id;
+ draw();say(`Ranked ${L.length} anime by your scores.`)};
+$("undo").onclick=()=>{if(before?.b!=S.cur)return;const m=new Map(before.z);B.items.forEach(x=>{if(m.has(x.id))x.z=m.get(x.id)});$("undo").hidden=true;draw();say("Undone.")};
+/* versus */
+$("versus").onclick=()=>{const all=visible();if(all.length<2||!B.tiers.length){say("Versus needs at least 2 unranked items (matching your filters) and a tier.");return}
+ const s=el("select");[8,16,32,64].filter(n=>n<all.length).concat(all.length<=128?[all.length]:[]).forEach(n=>s.add(new Option(n==all.length?`All ${n}`:`${n} random`,n)));
+ const r=el("div","row");r.append(s,btn("Start",()=>versus(all,+s.value),"pri"));
+ open_(el("h3",null,"⚔️ Versus"),el("p","mut","Pick the better of two until there's a full ranking, which then gets split across your tiers. 16 takes roughly 45 picks. Your filters decide who can appear."),r)};
+async function versus(all,n){const L=[...all];for(let i=L.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[L[i],L[j]]=[L[j],L[i]]}
+ let picks=0,dead=false,pending=null;onClose=()=>{dead=true;pending&&pending(null)};
+ const ask=(a,b)=>new Promise(res=>{pending=res;const d=el("div","duel");
+  for(const x of [a,b]){const w=el("div"),c=btn("",()=>{picks++;res(x)}),p=el("div","pic");if(x.img)p.style.backgroundImage=`url("${x.img}")`;c.append(p,el("b",null,x.t));w.append(c);
+   if(x.th&&x.th.video){const pb=btn("▶ Listen",()=>{d.querySelectorAll("video").forEach(q=>q.remove());const v=el("video");v.src=x.th.video;v.controls=true;v.autoplay=true;v.style.width="100%";w.append(v)});w.append(pb)}d.append(w)}
+  $("content").replaceChildren(el("h3",null,`Which is better?  (pick ${picks+1})`),d)});
+ async function sort(a){if(a.length<2)return a;const m=a.length>>1,l=await sort(a.slice(0,m)),r=await sort(a.slice(m)),o=[];let i=0,j=0;
+  while(i<l.length&&j<r.length){const w=await ask(l[i],r[j]);if(dead)throw 0;o.push(w==l[i]?l[i++]:r[j++])}return o.concat(l.slice(i),r.slice(j))}
+ let R;try{R=await sort(L.slice(0,n))}catch{say("Versus cancelled. Nothing changed.");return}
+ onClose=null;close_();snapshot();B.items=B.items.filter(x=>!R.includes(x)).concat(R);
+ R.forEach((x,i)=>x.z=B.tiers[Math.floor(i*B.tiers.length/R.length)].id);
+ draw();say(`Ranked ${R.length} in ${picks} picks. Drag anything you disagree with.`)}
+/* watch next */
+$("next").onclick=()=>{const A=S.boards.anime,top=new Set(A.tiers.slice(0,2).map(t=>t.id)),w={};
+ for(const x of A.items)if(st(x)!="PLANNING"&&(top.has(x.z)||x.sc>=80))for(const g of x.g||[])w[g]=(w[g]||0)+1;
+ const mx=Math.max(1,...Object.values(w)),R=A.items.filter(x=>st(x)=="PLANNING").map(x=>{const g=x.g||[],fit=g.length?g.reduce((a,k)=>a+(w[k]||0),0)/g.length/mx:0;return{x,v:fit*.7+(x.avg||0)/100*.3,why:g.filter(k=>w[k]).sort((a,b)=>w[b]-w[a]).slice(0,3)}}).sort((a,b)=>b.v-a.v).slice(0,8);
+ if(!R.length){say("Nothing in your Planned list yet. Import your list first.");return}
+ open_(el("h3",null,"🍿 What to watch next"),el("p","mut","From your Planned list, based on the genres in your top two tiers and highest scores, plus the AniList average."),...R.map(o=>{const r=el("div","rec"),p=el("div"),t=el("div");if(o.x.img)p.style.backgroundImage=`url("${o.x.img}")`;
+  t.append(el("b",null,o.x.t),el("br"),el("small",null,[o.why.length?"You like "+o.why.join(", "):"",o.x.avg?"AniList "+o.x.avg+"%":"",o.x.y||""].filter(Boolean).join(" · ")));r.append(p,t);return r}))};
+/* rest */
+$("add").onclick=()=>{$("names").value.split("\n").map(s=>s.trim()).filter(Boolean).forEach(t=>B.items.push({id:uid(),t,z:"pool"}));$("names").value="";draw()};
+$("imgs").onchange=async v=>{for(const f of v.target.files){try{B.items.push({id:uid(),t:f.name.replace(/\.[^.]+$/,""),img:await shrink(f),z:"pool"})}catch{}}v.target.value="";draw()};
+["q","genre","from","to"].forEach(i=>$(i).oninput=filter);
+$("az").onclick=()=>{B.items.sort((a,b)=>(a.t||"").localeCompare(b.t||""));draw()};
+$("title").onchange=e=>{B.title=e.target.value;persist()};
+$("addTier").onclick=()=>{B.tiers.push({id:uid(),n:"New",c:"#cbd5e1"});draw()};
+let armed=0;$("reset").onclick=e=>{const b=e.target;if(armed){clearTimeout(armed);armed=0;b.textContent="Reset";S.boards[S.cur]=fresh().boards[S.cur];draw()}else{b.textContent="Tap again to erase this board";armed=setTimeout(()=>{armed=0;b.textContent="Reset"},3000)}};
+$("save").onclick=async()=>{const W=1000,L=110,w=96,h=134,g=8,per=Math.floor((W-L-g)/(w+g));
+ const rows=B.tiers.map(t=>{const it=B.items.filter(x=>x.z==t.id);return{t,it,H:Math.max(1,Math.ceil(it.length/per))*(h+g)+g}});
+ const c=el("canvas");c.width=W;c.height=70+rows.reduce((a,r)=>a+r.H+6,0);const q=c.getContext("2d");
+ q.fillStyle="#12131a";q.fillRect(0,0,W,c.height);q.fillStyle="#f3f1ea";q.font="600 30px system-ui";q.textBaseline="middle";q.fillText(B.title,12,36,W-24);
+ let y=70;for(const r of rows){q.fillStyle="#1d1f2b";q.fillRect(0,y,W,r.H);q.fillStyle=r.t.c;q.fillRect(0,y,L,r.H);
+  q.fillStyle="#111";q.font="800 34px system-ui";q.textAlign="center";q.fillText(r.t.n,L/2,y+r.H/2,L-10);
+  for(const [k,x] of r.it.entries()){const px=L+g+k%per*(w+g),py=y+g+Math.floor(k/per)*(h+g);
+   q.fillStyle="#2c3042";q.fillRect(px,py,w,h);let ok=false;
+   if(x.img){const m=new Image();m.crossOrigin="anonymous";m.src=x.img;try{await m.decode();q.drawImage(m,px,py,w,h);ok=true}catch{}}
+   if(!ok||x.th){if(ok){q.fillStyle="#000b";q.fillRect(px,py+h-34,w,34)}q.fillStyle="#f3f1ea";q.font="11px system-ui";q.fillText(x.th?x.th.slug:x.t||"",px+w/2,py+(ok?h-17:h/2),w-6)}}
+  q.textAlign="left";y+=r.H+6}
+ const im=el("img","out");im.alt="Your tier list";im.src=c.toDataURL("image/png");open_(im,el("p","mut","Right-click (or long-press on a phone) the picture to save it."))};
+function start(d){let o=d&&(d.boards||d.tiers)?d:null;if(!o)try{o=JSON.parse(localStorage.getItem("shelfrank"))}catch{}
+ S=fresh();if(o?.boards)S=o;else if(o?.tiers)S.boards.anime={title:o.title,tiers:o.tiers,items:o.items||[]};
+ draw()}
+window.claude?.hot?.snapshot?.(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+</script></body></html>

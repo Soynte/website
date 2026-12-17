@@ -347,8 +347,12 @@ function tourneySetup(all){const s=el("select");[4,8,16,32,64].filter(n=>n<all.l
  const r=el("div","row");r.append(s,btn("Start",()=>tourney(all,+s.value),"pri"));
  open_(el("h3",null,"🏆 Tournament"),el("p","mut","Every match is a 1v1. The winner moves on and the loser is out, until one song is left. How far each song gets decides its tier."),r)}
 function contender(x,pick){const w=el("div"),scr=el("div","scr"),box=el("div","med"),t=x.th||{},note=el("small");
- const p=btn("▶ Play",()=>{document.querySelectorAll(".scr").forEach(o=>{if(o!=scr)o.stop()});p.hidden=note.hidden=false;p.hidden=true;box._play?.()},"poster");
- if(x.img)p.style.backgroundImage=`url("${x.img}")`;
+ const p=btn("▶ Play",()=>{document.querySelectorAll(".scr").forEach(o=>{if(o!=scr)o.stop()});p.hidden=note.hidden=false;p.hidden=true;const v=box.querySelector("video");if(v&&v.paused&&!t.from)v.currentTime=0;box._play?.()},"poster");
+ const lo=x.img;if(lo)p.style.backgroundImage=`url("${lo}")`;
+ if(t.yt){const im=new Image();im.onload=()=>{if(im.naturalWidth>400)p.style.backgroundImage=`url("${im.src}")`};im.src=`https://i.ytimg.com/vi/${t.yt}/maxresdefault.jpg`}
+ /* with an AnimeThemes video, show one of its own HD frames as the thumbnail */
+ box.addEventListener("loadedmetadata",e=>{const v=e.target;if(v.tagName=="VIDEO"&&!v.currentTime&&v.paused&&!t.from)v.currentTime=Math.min(10,v.duration/4)},true);
+ box.addEventListener("seeked",e=>{if(e.target.tagName=="VIDEO"&&e.target.paused){p.style.backgroundImage="none";p.style.background="transparent"}},true);
  scr.stop=()=>{box._pause?.();p.hidden=false;note.hidden=true};
  note.hidden=true;scr.append(box,p);
  if(x.th)setTimeout(()=>mount(box,x,m=>{note.textContent=m},null,true));

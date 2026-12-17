@@ -94,6 +94,7 @@ function open_(...nodes){$("content").replaceChildren(...nodes);$("modal").class
 let onClose=null,guard=null;
 function close_(){$("ask")?.remove();guard=null;$("modal").classList.remove("on");$("content").replaceChildren();const f=onClose;onClose=null;f&&f()}
 function leave(){if($("ask")){$("ask").remove();return}if(!guard)return close_();
+ document.querySelectorAll(".scr").forEach(o=>o.stop());
  const o=el("div"),d=el("div"),r=el("div","row");o.id="ask";r.append(btn("Keep going",()=>o.remove(),"pri"),btn("Quit",close_));
  d.append(el("h3",null,"Quit the "+guard+"?"),el("p","mut","Your picks so far will be lost."),r);o.append(d);o.onclick=e=>{if(e.target==o)o.remove()};document.body.append(o)}
 $("close").onclick=$("x").onclick=leave;
@@ -240,21 +241,24 @@ async function mount(box,x,note,first,hold){const t=x.th,me=box._run={},live=()=
  box._play=()=>{want=true;media?.play()};box._pause=()=>{want=false;media?.pause()};
  box.replaceChildren();note("Loading...");
  let order=first?[first,first=="yt"?"at":"yt"]:adfree()?["at","yt"]:["yt","at"];
- if(order[0]=="at"||!t.yt)await findTheme(x);
+ if(order[0]=="at"||!t.yt)await Promise.race([findTheme(x),wait(t.yt?5000:25000)]);
  if(!live())return;
  let why="";
  const next=async()=>{if(!live())return;const k=order.shift();
   if(!k){box.replaceChildren();note((why||"No video found for this one.")+" Open ▶ on its card and use More options to search or paste a link.");return}
   if(k=="at"){if(!t.video)return next();
-   const v=el("video");v.controls=true;v.preload="auto";v.autoplay=want;media={play:()=>v.play().catch(()=>{}),pause:()=>v.pause()};v.src=t.video+(t.from||t.to?"#t="+(t.from||0)+(t.to?","+t.to:""):"");
-   v.onerror=()=>{why="The AnimeThemes video wouldn't load.";next()};box.replaceChildren(v);note((why?why+" ":"")+"Playing from AnimeThemes (no ads).");return}
+   const v=el("video");let timer=0;
+   /* if it was asked to play and still has nothing after 10s, use the YouTube link instead */
+   const watch=()=>{clearTimeout(timer);if(t.yt&&order.includes("yt"))timer=setTimeout(()=>{if(!live()||!v.isConnected||!want||v.readyState>=3)return;v.onerror=null;v.removeAttribute("src");v.load();why="AnimeThemes was taking too long.";next()},10000)};
+   v.controls=true;v.preload="auto";v.autoplay=want;if(want)watch();media={play:()=>{v.play().catch(()=>{});watch()},pause:()=>{clearTimeout(timer);v.pause()}};v.src=t.video+(t.from||t.to?"#t="+(t.from||0)+(t.to?","+t.to:""):"");
+   v.onerror=()=>{clearTimeout(timer);why="The AnimeThemes video wouldn't load.";next()};box.replaceChildren(v);note((why?why+" ":"")+"Playing from AnimeThemes (no ads).");return}
   if(!t.yt)return next();
   if(location.protocol=="file:"){why="YouTube only plays on the hosted site.";return next()}
   const id=t.yt,d=el("div");box.replaceChildren(d);note((why?why+" ":"")+(x._err?"Couldn't reach AnimeThemes ("+x._err+"). ":"")+"Playing from YouTube.");
   try{await loadYT()}catch{if(!live())return;why="YouTube's player couldn't load (an extension may be blocking it).";return next()}
   if(!live())return;
   const vars={autoplay:want?1:0};media=null;if(t.from)vars.start=t.from;if(t.to)vars.end=t.to;
-  new YT.Player(d,{videoId:id,playerVars:vars,events:{onReady:e=>{if(!live())return;const q=e.target;media={play:()=>q.playVideo(),pause:()=>q.pauseVideo()};if(want)q.playVideo()},onError:e=>{why=[100,101,150].includes(e.data)?"That YouTube video is private, deleted or can't be embedded.":"That YouTube video wouldn't play.";next()}}})};
+  new YT.Player(d,{videoId:id,playerVars:vars,events:{onReady:e=>{if(!live())return;const q=e.target;media={play:()=>q.playVideo(),pause:()=>q.pauseVideo()};want?q.playVideo():q.pauseVideo()},onStateChange:e=>{if(e.data==1&&!want)e.target.pauseVideo()},onError:e=>{why=[100,101,150].includes(e.data)?"That YouTube video is private, deleted or can't be embedded.":"That YouTube video wouldn't play.";next()}}})};
  next()}
 /* player */
 const ytId=s=>(s.match(/(?:youtu\.be\/|[?&]v=|embed\/|shorts\/)([\w-]{11})/)||[])[1]||"";

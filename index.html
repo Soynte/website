@@ -137,7 +137,7 @@ async function shrink(f){const m=await createImageBitmap(f),c=el("canvas");c.wid
  const s=Math.max(228/m.width,318/m.height),w=m.width*s,h=m.height*s;c.getContext("2d").drawImage(m,(228-w)/2,(318-h)/2,w,h);return c.toDataURL("image/jpeg",.8)}
 /* imports */
 async function gql(query,variables){let r;
- try{r=await fetch("https://graphql.anilist.co",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query,variables})})}catch{throw Error("Couldn't reach AniList. Check your connection, or wait a minute. This doesn't work at the Claude link, only in shelfrank.html.")}
+ try{r=await fetch("https://graphql.anilist.co",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query,variables})})}catch{throw Error("Couldn't reach AniList. Check your connection, or wait a minute.")}
  if(r.status==429)throw Error("AniList is rate limiting. Wait a minute and try again.");
  const j=await r.json().catch(()=>({}));if(!r.ok||!j.data)throw Error(r.status==404?"Not found on AniList. Check the username.":j.errors?.[0]?.message||"AniList didn't answer properly.");return j.data}
 const MF="id idMal genres seasonYear startDate{year} averageScore title{english romaji} coverImage{large}";
@@ -213,7 +213,7 @@ async function themesFor(aid){let r=null;
 async function findTheme(x){const t=x.th;if(t.video||t.looked2)return;
  const aid=POP_IDS[t.anime]||S.boards.anime.items.find(a=>a.t==t.anime)?.aid;if(!aid)return;
  try{const L=await themesFor(aid),ty=t.slug.slice(0,2),m=L.find(h=>h.type==ty&&norm(h.song)==norm(t.song))||L.find(h=>h.slug==t.slug);
-  if(m)t.video=m.video;t.looked2=true;persist()}catch{}}
+  if(m)t.video=m.video;t.looked2=true;persist()}catch(e){x._err=e.message}}
 async function mount(box,x,note,first,hold){const t=x.th,me=box._run={},live=()=>box._run==me&&box.isConnected;let want=!hold,media=null;
  box._play=()=>{want=true;media?.play()};box._pause=()=>{want=false;media?.pause()};
  box.replaceChildren();note("Loading...");
@@ -228,7 +228,7 @@ async function mount(box,x,note,first,hold){const t=x.th,me=box._run={},live=()=
    v.onerror=()=>{why="The AnimeThemes video wouldn't load.";next()};box.replaceChildren(v);note((why?why+" ":"")+"Playing from AnimeThemes (no ads).");return}
   if(!t.yt)return next();
   if(location.protocol=="file:"){why="YouTube only plays on the hosted site.";return next()}
-  const id=t.yt,d=el("div");box.replaceChildren(d);note((why?why+" ":"")+"Playing from YouTube.");
+  const id=t.yt,d=el("div");box.replaceChildren(d);note((why?why+" ":"")+(x._err?"Couldn't reach AnimeThemes ("+x._err+"). ":"")+"Playing from YouTube.");
   try{await loadYT()}catch{if(!live())return;why="YouTube's player couldn't load (an extension may be blocking it).";return next()}
   if(!live())return;
   const vars={autoplay:want?1:0};media=null;if(t.from)vars.start=t.from;if(t.to)vars.end=t.to;

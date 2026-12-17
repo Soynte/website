@@ -45,7 +45,7 @@ textarea{border:1px solid var(--line);border-radius:12px;padding:8px}small,.mut{
 <div class="zone" id="pool"></div><p id="empty" class="mut" hidden>Nothing unranked here.</p>
 <div id="animeAdd">
 <div class="row"><input id="user" class="field grow" placeholder="AniList username"><button id="ani">Import from AniList</button><label class="btn">Import MyAnimeList .xml<input id="mal" type="file" accept=".xml" hidden></label></div></div>
-<div id="srcAdd" class="row" hidden><button id="pick" class="pri"></button><button id="popular"></button></div>
+<div id="srcAdd" class="row" hidden><button id="pick" class="pri"></button><button id="popular"></button><button id="findAll">🔎 Find all YouTube links</button></div>
 <div class="row"><textarea id="names" class="grow" rows="2" placeholder="Or type names, one per line"></textarea><button id="add">Add</button>
 <label class="btn">Add images<input id="imgs" type="file" accept="image/*" multiple hidden></label></div>
 </div>
@@ -58,7 +58,7 @@ textarea{border:1px solid var(--line);border-radius:12px;padding:8px}small,.mut{
 .duel>div{display:flex;flex-direction:column;gap:6px}
 .list label{display:flex;gap:10px;align-items:center;padding:6px;border-radius:8px}.list label:hover{background:#ffffff0a}
 .rec{display:flex;gap:12px;align-items:center;margin:10px 0}.rec div:first-child{width:56px;height:80px;flex:none;border-radius:8px;background:#2c3042 center/cover}
-.scr{aspect-ratio:16/9;display:grid;border-radius:10px;overflow:hidden;background:#000}.scr>*{width:100%;height:100%;border:0;min-width:0}.scr a{display:grid;place-items:center;text-align:center;text-decoration:none}
+.scr{aspect-ratio:16/9;display:grid;border-radius:10px;overflow:hidden;background:#000}.scr>*{grid-area:1/1;width:100%;height:100%;border:0;min-width:0;min-height:0}.scr .poster{position:relative;z-index:1}.med>*{width:100%;height:100%;border:0}.med video{object-fit:contain}.scr a{display:grid;place-items:center;text-align:center;text-decoration:none}
 .duel .scr .poster{border-radius:10px;background:#2c3042 center/cover;color:#fff;text-shadow:0 1px 6px #000;font-weight:600}
 #box:has(.match){width:min(1150px,100%)}.match small{color:var(--mut)}@media(max-width:640px){.duel.match{grid-template-columns:1fr}}
 #player video,#player iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:10px;background:#000;display:block}</style>
@@ -96,6 +96,7 @@ function draw(){B=S.boards[S.cur];const an=S.cur=="anime";
  $("versus").textContent=S.cur=="op"||S.cur=="ed"?"🏆 Tournament":"⚔️ Versus";
  $("statusBox").hidden=$("animeAdd").hidden=!an;$("srcAdd").hidden=an;$("next").hidden=$("auto").hidden=!an;
  $("pick").textContent={op:"🎵 Get openings from my anime",ed:"🎵 Get endings from my anime",char:"👤 Get characters from my anime"}[S.cur]||"";
+ $("findAll").hidden=!POP[S.cur];
  $("popular").hidden=!POP[S.cur];$("popular").textContent=S.cur=="ed"?"⭐ Add 11 popular endings":"⭐ Add 11 popular openings";
  if(an){fill("genre",[...new Set(B.items.flatMap(x=>x.g||[]))].sort());const ys=[...new Set(B.items.map(x=>x.y).filter(Boolean))].sort((a,b)=>b-a);fill("from",ys);fill("to",ys)}
  $("title").value=B.title;const T=$("tiers");T.replaceChildren();
@@ -206,7 +207,8 @@ async function findTheme(x){const t=x.th;if(t.video||t.looked)return;
  try{const r=await fetch("https://api.animethemes.moe/anime?q="+encodeURIComponent(t.anime)+"&include=animethemes.song,animethemes.animethemeentries.videos");if(!r.ok)return;
   for(const an of (await r.json()).anime||[])for(const h of an.animethemes||[])if(!t.video&&norm(h.song?.title)==norm(t.song))t.video=(h.animethemeentries||[]).flatMap(e=>e.videos||[])[0]?.link||"";
   t.looked=true;persist()}catch{}}
-async function mount(box,x,note,first){const t=x.th,me=box._run={},live=()=>box._run==me&&box.isConnected;
+async function mount(box,x,note,first,hold){const t=x.th,me=box._run={},live=()=>box._run==me&&box.isConnected;let want=!hold,media=null;
+ box._play=()=>{want=true;media?.play()};box._pause=()=>{want=false;media?.pause()};
  box.replaceChildren();note("Loading...");
  let order=first?[first,first=="yt"?"at":"yt"]:adfree()?["at","yt"]:["yt","at"];
  if(order[0]=="at"||!t.yt)await findTheme(x);
@@ -215,15 +217,15 @@ async function mount(box,x,note,first){const t=x.th,me=box._run={},live=()=>box.
  const next=async()=>{if(!live())return;const k=order.shift();
   if(!k){box.replaceChildren();note((why||"No video found for this one.")+" Try Search on YouTube, or paste another link with the ▶ on its card.");return}
   if(k=="at"){if(!t.video)return next();
-   const v=el("video");v.controls=true;v.autoplay=true;v.src=t.video+(t.from||t.to?"#t="+(t.from||0)+(t.to?","+t.to:""):"");
+   const v=el("video");v.controls=true;v.preload="auto";v.autoplay=want;media={play:()=>v.play().catch(()=>{}),pause:()=>v.pause()};v.src=t.video+(t.from||t.to?"#t="+(t.from||0)+(t.to?","+t.to:""):"");
    v.onerror=()=>{why="The AnimeThemes video wouldn't load.";next()};box.replaceChildren(v);note((why?why+" ":"")+"Playing from AnimeThemes (no ads).");return}
   if(!t.yt)return next();
   if(location.protocol=="file:"){why="YouTube only plays on the hosted site.";return next()}
   const id=t.yt,d=el("div");box.replaceChildren(d);note((why?why+" ":"")+"Playing from YouTube.");
   try{await loadYT()}catch{if(!live())return;why="YouTube's player couldn't load (an extension may be blocking it).";return next()}
   if(!live())return;
-  const vars={autoplay:1};if(t.from)vars.start=t.from;if(t.to)vars.end=t.to;
-  new YT.Player(d,{videoId:id,playerVars:vars,events:{onError:e=>{why=[100,101,150].includes(e.data)?"That YouTube video is private, deleted or can't be embedded.":"That YouTube video wouldn't play.";next()}}})};
+  const vars={autoplay:want?1:0};media=null;if(t.from)vars.start=t.from;if(t.to)vars.end=t.to;
+  new YT.Player(d,{videoId:id,playerVars:vars,events:{onReady:e=>{if(!live())return;const q=e.target;media={play:()=>q.playVideo(),pause:()=>q.pauseVideo()};if(want)q.playVideo()},onError:e=>{why=[100,101,150].includes(e.data)?"That YouTube video is private, deleted or can't be embedded.":"That YouTube video wouldn't play.";next()}}})};
  next()}
 /* player */
 const ytId=s=>(s.match(/(?:youtu\.be\/|[?&]v=|embed\/|shorts\/)([\w-]{11})/)||[])[1]||"";
@@ -249,6 +251,28 @@ function play(x){const t=x.th,q=[t.anime,t.slug.replace("OP","opening ").replace
   if(!t.yt){info.textContent="Start and end times work on YouTube videos. Add a YouTube link first.";return}t.from=a;t.to=b;persist();yt()}));
  P.append(el("h3",null,(t.song||t.slug)+(t.artist?" — "+t.artist:"")),el("p","mut",t.anime+" · "+t.slug),screen,info,r4,r2,r1,r3);open_(P);!t.yt&&!t.video&&key()?auto():mount(screen,x,say2)}
 function srcBtn(){const b=btn("",()=>{try{localStorage.setItem("shelfrank_src",adfree()?"yt":"at")}catch{}set()}),set=()=>b.textContent=adfree()?"Default: no ads":"Default: YouTube";set();return b}
+/* bulk YouTube lookup */
+$("findAll").onclick=()=>{if(busy){say("Wait for the current lookup to finish.");return}
+ const L=B.items.filter(x=>x.th&&!x.th.yt),info=el("p","mut"),r=el("div","row"),ki=el("input","field grow");
+ ki.type="password";ki.placeholder=key()?"API key saved (paste a new one to replace it)":"Paste your YouTube Data API key";
+ let stop=false;
+ const go=btn(`Find links for ${L.length} songs`,async()=>{
+  if(location.protocol=="file:"){info.textContent="This works on your hosted site, not from the file.";return}
+  if(ki.value.trim()){try{localStorage.setItem("shelfrank_yt",ki.value.trim())}catch{info.textContent="This browser wouldn't save the key.";return}ki.value=""}
+  if(!key()){info.textContent="Paste your API key first.";return}
+  go.disabled=busy=true;let found=0,none=0,end="";onClose=()=>{stop=true};
+  for(const [i,x] of L.entries()){if(stop)break;if(x.th.yt)continue;
+   info.textContent=`Searching ${i+1} of ${L.length}: ${x.t}. Close this to stop.`;
+   const t=x.th,q=[t.anime,t.slug.replace("OP","opening ").replace("ED","ending "),t.song].join(" ");
+   try{const res=await fetch("https://www.googleapis.com/youtube/v3/search?part=id&type=video&videoEmbeddable=true&maxResults=1&q="+encodeURIComponent(q)+"&key="+encodeURIComponent(key())),j=await res.json();
+    if(!res.ok)throw Error((j.error?.message||"YouTube refused the request.").replace(/<[^>]*>/g,""));
+    const id=j.items?.[0]?.id?.videoId;if(id){t.yt=id;found++;persist()}else none++
+   }catch(e){end=/quota/i.test(e.message)?"You've used up today's free searches. Run this again tomorrow and it'll pick up where it stopped.":"Stopped: "+e.message;break}
+   await wait(250)}
+  busy=go.disabled=false;onClose=null;
+  const m=`Saved ${found} links.`+(none?` ${none} had no result.`:"")+(end?" "+end:"");info.textContent=m;say(m)},"pri");
+ if(!L.length){go.disabled=true;go.textContent="Every song here already has a link"}
+ r.append(go);open_(el("h3",null,"🔎 Find all YouTube links"),el("p","mut","Searches YouTube for every song on this tab that has no link yet and saves the top result. A free key covers about 100 songs a day. Songs still play from AnimeThemes first."),ki,r,info);ki.style.width="100%"};
 /* autorank, undo */
 function snapshot(){before={b:S.cur,z:B.items.map(x=>[x.id,x.z])};$("undo").hidden=false}
 $("auto").onclick=()=>{const n=B.tiers.length,L=visible().filter(x=>x.sc>0);
@@ -278,21 +302,27 @@ async function versus(all,n){const L=[...all];for(let i=L.length-1;i>0;i--){cons
 function tourneySetup(all){const s=el("select");[4,8,16,32,64].filter(n=>n<all.length).concat(all.length<=128?[all.length]:[]).forEach(n=>s.add(new Option(n==all.length?`All ${n}`:`${n} random`,n)));
  const r=el("div","row");r.append(s,btn("Start",()=>tourney(all,+s.value),"pri"));
  open_(el("h3",null,"🏆 Tournament"),el("p","mut","Every match is a 1v1. The winner moves on and the loser is out, until one song is left. How far each song gets decides its tier."),r)}
-function contender(x,pick){const w=el("div"),scr=el("div","scr"),t=x.th||{};
- const note=el("small");
- const poster=()=>{const p=btn("▶ Play",()=>{document.querySelectorAll(".scr").forEach(o=>o.reset&&o.reset());mount(scr,x,m=>note.textContent=m)},"poster");
-  if(x.img)p.style.backgroundImage=`url("${x.img}")`;scr._run=null;note.textContent="";scr.replaceChildren(p)};
- scr.reset=poster;poster();w.append(scr,note,el("b",null,t.song||x.t),el("small",null,t.anime?t.anime+" · "+t.slug:""),btn("This one wins",pick,"pri"));return w}
+function contender(x,pick){const w=el("div"),scr=el("div","scr"),box=el("div","med"),t=x.th||{},note=el("small");
+ const p=btn("▶ Play",()=>{document.querySelectorAll(".scr").forEach(o=>{if(o!=scr)o.stop()});p.hidden=note.hidden=false;p.hidden=true;box._play?.()},"poster");
+ if(x.img)p.style.backgroundImage=`url("${x.img}")`;
+ scr.stop=()=>{box._pause?.();p.hidden=false;note.hidden=true};
+ note.hidden=true;scr.append(box,p);
+ if(x.th)setTimeout(()=>mount(box,x,m=>{note.textContent=m},null,true));
+ else{p.disabled=true;p.textContent="No video"}
+ w.append(scr,note,el("b",null,t.song||x.t),el("small",null,t.anime?t.anime+" · "+t.slug:""),btn("This one wins",pick,"pri"));return w}
+let warmed=[];
+function warm(pair){warmed.forEach(v=>{v.removeAttribute("src");v.load()});warmed=[];
+ for(const x of pair||[])if(x?.th)findTheme(x).then(()=>{if(x.th.video&&adfree()){const v=el("video");v.preload="auto";v.muted=true;v.src=x.th.video;warmed.push(v)}})}
 async function tourney(all,n){const L=[...all];for(let i=L.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[L[i],L[j]]=[L[j],L[i]]}
  const P=L.slice(0,n);let size=2;while(size<n)size*=2;const rounds=Math.log2(size);
  let dead=false,pending=null;onClose=()=>{dead=true;pending&&pending(null)};
- const ask=(a,b,label)=>new Promise(res=>{pending=res;const d=el("div","duel match");d.append(contender(a,()=>res(a)),contender(b,()=>res(b)));$("content").replaceChildren(el("h3",null,label),d)});
+ const ask=(a,b,label,up)=>new Promise(res=>{pending=res;warm(up);const d=el("div","duel match");d.append(contender(a,()=>res(a)),contender(b,()=>res(b)));$("content").replaceChildren(el("h3",null,label),d)});
  /* the first players get byes, so every later round is a full set of 1v1s */
  const byes=size-n;let cur=P.slice(0,byes).map(x=>[x,null]);for(let i=byes;i<n;i+=2)cur.push([P[i],P[i+1]]);
  const out=[];
  for(let r=0;r<rounds;r++){const left=rounds-r,name=left==1?"Final":left==2?"Semifinal":left==3?"Quarterfinal":`Round ${r+1}`,real=cur.filter(m=>m[1]).length,win=[];let k=0;
-  for(const [a,b] of cur){if(!b){win.push(a);continue}k++;
-   const w=await ask(a,b,real>1?`🏆 ${name}: match ${k} of ${real}`:`🏆 ${name}`);if(dead){say("Tournament cancelled. Nothing changed.");return}
+  for(const [ci,[a,b]] of cur.entries()){if(!b){win.push(a);continue}k++;
+   const w=await ask(a,b,real>1?`🏆 ${name}: match ${k} of ${real}`:`🏆 ${name}`,cur.slice(ci+1).find(m=>m[1]));if(dead){say("Tournament cancelled. Nothing changed.");return}
    win.push(w);out.push([w==a?b:a,left])}
   cur=[];for(let i=0;i<win.length;i+=2)cur.push([win[i],win[i+1]||null]);
   if(r==rounds-1)out.push([win[0],0])}

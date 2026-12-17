@@ -173,22 +173,20 @@ $("pick").onclick=()=>{if(busy)return;const src=S.boards.anime.items.filter(x=>x
  upd();const every=btn("",()=>{const c=rows.filter(r=>!r.l.hidden).map(r=>r.x);if(!c.length)return;close_();load(S.cur,c)},"pri");
  const count=()=>every.textContent=`⚡ Get all ${rows.filter(r=>!r.l.hidden).length}`;count();bar.addEventListener("click",count);
  const foot=el("div","row");foot.append(every,go);open_(h,note,bar,foot,L)};
-async function load(kind,list){busy=true;const T=S.boards[kind],have=new Set(T.items.map(x=>x.key));let k=0,fail=0;
+async function load(kind,list){busy=true;const T=S.boards[kind],have=new Set(T.items.map(x=>x.key));let k=0,fail=0,err="";
  const add=(key,o)=>{if(have.has(key))return;have.add(key);T.items.push({id:uid(),key,z:"pool",...o});k++};
  if(kind=="char"){for(let i=0;i<list.length;i+=5){say(`Looking up characters... ${i}/${list.length}`);
    try{let d;for(let tries=0;;tries++){try{d=await gql(`query($i:[Int]){Page(perPage:5){media(id_in:$i){characters(sort:[ROLE,RELEVANCE],perPage:15){nodes{id name{full} image{large}}}}}}`,{i:list.slice(i,i+5).map(x=>x.aid)});break}catch(e){if(tries>=2)throw e;say(`AniList is busy, waiting a moment... ${i}/${list.length}`);await wait(30000)}}
     for(const m of d.Page.media)for(const c of m.characters.nodes)add("c"+c.id,{t:c.name.full,img:c.image.large})}catch{fail+=Math.min(5,list.length-i)}
    await wait(800)}
  }else{const ty=kind.toUpperCase();for(const [i,a] of list.entries()){say(`Looking up ${a.t}... ${i+1}/${list.length}`);
-   try{let r;for(let tries=0;;tries++){r=await fetch(`https://api.animethemes.moe/anime?filter[has]=resources&filter[site]=AniList&filter[external_id]=${a.aid}&include=animethemes.song.artists,animethemes.animethemeentries.videos`).catch(()=>null);
-     if(r?.ok||tries>=3||(r&&r.status!=429&&r.status<500))break;
-     say(`AnimeThemes is busy, waiting a moment... ${i+1}/${list.length}`);await wait(r?.status==429?(+r.headers.get("retry-after")||30)*1000:5000)}
-    if(!r?.ok)throw 0;const d=await r.json();
-    for(const an of d.anime||[])for(const t of an.animethemes||[])if(t.type==ty){const vid=(t.animethemeentries||[]).flatMap(e=>e.videos||[])[0]?.link||"";
-     add(`${a.aid}-${t.slug}`,{t:`${a.t} ${t.slug}${t.song?.title?" · "+t.song.title:""}`,img:a.img,th:{anime:a.t,slug:t.slug,song:t.song?.title||"",artist:(t.song?.artists||[]).map(z=>z.name).join(", "),video:vid,yt:known(kind,t.song?.title)}})}
-   }catch{fail++}
+   try{for(const t of await themesFor(a.aid))if(t.type==ty){
+     const o=T.items.find(x=>x.th&&x.th.anime&&!x.key&&t.song&&norm(x.th.song)==norm(t.song));
+     if(o){o.key=`${a.aid}-${t.slug}`;have.add(o.key);if(!o.th.video)o.th.video=t.video;continue}
+     add(`${a.aid}-${t.slug}`,{t:`${a.t} ${t.slug}${t.song?" · "+t.song:""}`,img:a.img,th:{anime:a.t,slug:t.slug,song:t.song,artist:"",video:t.video,yt:known(kind,t.song)}})}
+   }catch(e){fail++;err=e.message}
    persist();await wait(750)}}
- busy=false;draw();say(`Added ${k}.`+(fail?` ${fail} anime couldn't be looked up. Try them again in a minute (lookups don't work at the Claude link, only in shelfrank.html).`:""))}
+ busy=false;draw();say(`Added ${k}.`+(fail?` ${fail} anime couldn't be looked up${err?" ("+err+")":""}. Try them again in a minute.`:""))}
 /* built-in YouTube links: [anime, song, artist, video id] */
 const POP={op:[["Attack on Titan","Guren no Yumiya","Linked Horizon","NgU7SseSim4"],["Demon Slayer","Gurenge","LiSA","pmanD_s7G3U"],["Jujutsu Kaisen","Kaikai Kitan","Eve","GwaRztMaoY0"],["Fullmetal Alchemist: Brotherhood","again","YUI","45yi7bopMu0"],["Death Note","the WORLD","NIGHTMARE","Bt3D3Ca9nww"],["Frieren","Yuusha","YOASOBI","JPDj8kVtf94"],["Oshi no Ko","Idol","YOASOBI","ZYlaUrj2Zkk"],["Chainsaw Man","KICK BACK","Kenshi Yonezu","dFlDRhvM4L0"],["Tokyo Ghoul","unravel","TK from Ling tosite sigure","7aMOurgDB-o"],["Naruto Shippuden","Silhouette","KANA-BOON","zVgKnfN9i34","OP16"],["One Piece","We Are!","Hiroshi Kitadani","TFDDwEQhexs"]],
 ed:[["Attack on Titan","Utsukushiki Zankoku na Sekai","Yoko Hikasa","QBlYYOsdG-U"],["Demon Slayer","from the edge","FictionJunction feat. LiSA","_dYk_7enHo0"],["Jujutsu Kaisen","LOST IN PARADISE","ALI feat. AKLO","6riDJMI-Y8U"],["Fullmetal Alchemist: Brotherhood","Uso","SID","Jzfd-jQDCZI"],["Death Note","Alumina","NIGHTMARE","pBiFmadbQg8"],["Frieren","Anytime Anywhere","milet","DWtwVTDtR7Y"],["Oshi no Ko","Mephisto","QUEEN BEE","OHV54oW82Nk"],["Chainsaw Man","CHAINSAW BLOOD","Vaundy","725KBI_r2A0"],["Tokyo Ghoul","Seijatachi","People In The Box","URRuuD5zckA"],["Naruto Shippuden","Nagareboshi","HOME MADE Kazoku","5Q-l7Z259rA"],["One Piece","Memories","Maki Otsuki","2FJlbPqka3M"]]};
@@ -203,10 +201,19 @@ function adfree(){try{return localStorage.getItem("shelfrank_src")!="yt"}catch{r
 let ytReady=null;
 function loadYT(){return ytReady||=new Promise((ok,no)=>{if(window.YT?.Player)return ok();window.onYouTubeIframeAPIReady=ok;
  const c=document.createElement("script");c.src="https://www.youtube.com/iframe_api";c.onerror=no;document.head.append(c);setTimeout(no,8000)}).catch(e=>{ytReady=null;throw e})}
-async function findTheme(x){const t=x.th;if(t.video||t.looked)return;
- try{const r=await fetch("https://api.animethemes.moe/anime?q="+encodeURIComponent(t.anime)+"&include=animethemes.song,animethemes.animethemeentries.videos");if(!r.ok)return;
-  for(const an of (await r.json()).anime||[])for(const h of an.animethemes||[])if(!t.video&&norm(h.song?.title)==norm(t.song))t.video=(h.animethemeentries||[]).flatMap(e=>e.videos||[])[0]?.link||"";
-  t.looked=true;persist()}catch{}}
+const POP_IDS={"Attack on Titan":16498,"Demon Slayer":101922,"Jujutsu Kaisen":113415,"Fullmetal Alchemist: Brotherhood":5114,"Death Note":1535,"Frieren":154587,"Oshi no Ko":150672,"Chainsaw Man":127230,"Tokyo Ghoul":20605,"Naruto Shippuden":1735,"One Piece":21};
+/* AnimeThemes GraphQL API (their old REST API was shut off in Nov 2026) */
+async function themesFor(aid){let r=null;
+ for(let tries=0;;tries++){r=await fetch("https://graphql.animethemes.moe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query:"query($id:[Int!]){filterAnimeByExternalSite(site:ANILIST,id:$id){themes{type slug song{title{romaji}} entries{videos{nodes{link}}}}}}",variables:{id:[aid]}})}).catch(()=>null);
+  if(r?.ok||tries>=3||(r&&r.status!=429&&r.status<500))break;
+  await wait(r?.status==429?(+r.headers.get("retry-after")||30)*1000:5000)}
+ if(!r)throw Error("couldn't connect");if(!r.ok)throw Error("error "+r.status);
+ const j=await r.json();if(j.errors?.length||!j.data)throw Error(j.errors?.[0]?.message||"empty answer");
+ return (j.data.filterAnimeByExternalSite||[]).flatMap(an=>(an.themes||[]).map(t=>({type:t.type,slug:t.slug||t.type,song:t.song?.title?.romaji||"",video:(t.entries||[]).flatMap(e=>e.videos?.nodes||[])[0]?.link||""})))}
+async function findTheme(x){const t=x.th;if(t.video||t.looked2)return;
+ const aid=POP_IDS[t.anime]||S.boards.anime.items.find(a=>a.t==t.anime)?.aid;if(!aid)return;
+ try{const L=await themesFor(aid),ty=t.slug.slice(0,2),m=L.find(h=>h.type==ty&&norm(h.song)==norm(t.song))||L.find(h=>h.slug==t.slug);
+  if(m)t.video=m.video;t.looked2=true;persist()}catch{}}
 async function mount(box,x,note,first,hold){const t=x.th,me=box._run={},live=()=>box._run==me&&box.isConnected;let want=!hold,media=null;
  box._play=()=>{want=true;media?.play()};box._pause=()=>{want=false;media?.pause()};
  box.replaceChildren();note("Loading...");

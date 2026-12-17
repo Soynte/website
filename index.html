@@ -206,8 +206,8 @@ async function load(kind,list){busy=true;let stopped=false;const prog=m=>say(m,"
  }else{const ty=kind.toUpperCase();for(const [i,a] of list.entries()){if(stopped)break;prog(`Looking up ${a.t}... ${i+1}/${list.length}`);
    try{for(const t of await themesFor(a.aid))if(t.type==ty){
      const o=T.items.find(x=>x.th&&x.th.anime&&!x.key&&t.song&&norm(x.th.song)==norm(t.song));
-     if(o){o.key=`${a.aid}-${t.slug}`;have.add(o.key);if(!o.th.video)o.th.video=t.video;continue}
-     add(`${a.aid}-${t.slug}`,{t:`${a.t} ${t.slug}${t.song?" · "+t.song:""}`,img:a.img,th:{anime:a.t,slug:t.slug,song:t.song,artist:"",video:t.video,yt:known(kind,t.song)}})}
+     if(o){o.key=`${a.aid}-${t.slug}`;have.add(o.key);if(!o.th.video)o.th.video=t.video;o.th.videos=t.videos;continue}
+     add(`${a.aid}-${t.slug}`,{t:`${a.t} ${t.slug}${t.song?" · "+t.song:""}`,img:a.img,th:{anime:a.t,slug:t.slug,song:t.song,artist:"",video:t.video,videos:t.videos,yt:known(kind,t.song)}})}
    }catch(e){fail++;err=e.message}
    persist();await wait(750)}}
  busy=false;draw();say((stopped?"Stopped. ":"")+`Added ${k}.`+(fail?` ${fail} anime couldn't be looked up${err?" ("+err+")":""}. Try them again in a minute.`:""))}
@@ -233,11 +233,11 @@ async function themesFor(aid){let r=null;
   await wait(r?.status==429?(+r.headers.get("retry-after")||30)*1000:5000)}
  if(!r)throw Error("couldn't connect");if(!r.ok)throw Error("error "+r.status);
  const j=await r.json();if(j.errors?.length||!j.data)throw Error(j.errors?.[0]?.message||"empty answer");
- return [j.data.findAnimeByExternalSite||[]].flat().flatMap(an=>(an.animethemes||[]).map(t=>({type:t.type,slug:t.slug||t.type,song:t.song?.title?.romaji||"",video:(t.animethemeentries||[]).flatMap(e=>e.videos?.nodes||[])[0]?.link||""})))}
-async function findTheme(x){const t=x.th;if(t.video||t.looked2)return;
+ return [j.data.findAnimeByExternalSite||[]].flat().flatMap(an=>(an.animethemes||[]).map(t=>({type:t.type,slug:t.slug||t.type,song:t.song?.title?.romaji||"",videos:[...new Set((t.animethemeentries||[]).flatMap(e=>(e.videos?.nodes||[]).map(v=>v.link)))]})).map(t=>({...t,video:t.videos[0]||""})))}
+async function findTheme(x,force){const t=x.th;if(!force&&(t.video||t.looked2))return;
  const aid=POP_IDS[t.anime]||S.boards.anime.items.find(a=>a.t==t.anime)?.aid;if(!aid)return;
  try{const L=await themesFor(aid),ty=t.slug.slice(0,2),m=L.find(h=>h.type==ty&&norm(h.song)==norm(t.song))||L.find(h=>h.slug==t.slug);
-  if(m)t.video=m.video;t.looked2=true;persist()}catch(e){x._err=e.message}}
+  if(m){t.video=m.video;t.videos=m.videos}t.looked2=true;persist()}catch(e){x._err=e.message}}
 async function mount(box,x,note,first,hold){const t=x.th,me=box._run={},live=()=>box._run==me&&box.isConnected;let want=!hold,media=null;
  box._play=()=>{want=true;media?.play()};box._pause=()=>{want=false;media?.pause()};
  box.replaceChildren();note("Loading...");
@@ -246,13 +246,20 @@ async function mount(box,x,note,first,hold){const t=x.th,me=box._run={},live=()=
  if(!live())return;
  let why="";
  const next=async()=>{if(!live())return;const k=order.shift();
-  if(!k){box.replaceChildren();note((why||"No video found for this one.")+" Open ▶ on its card and use More options to search or paste a link.");return}
+  if(!k){const w=el("div");w.style.cssText="display:grid;place-content:center;justify-items:center;gap:10px";w.append(el("span",null,"Couldn't load this video"),btn("↻ Try again",()=>mount(box,x,note,first)));box.replaceChildren(w);
+   note((why||"No video found for this one.")+" If it keeps happening, open ▶ on its card and use More options to search or paste a link.");return}
   if(k=="at"){if(!t.video)return next();
-   const v=el("video");let timer=0;
-   /* if it was asked to play and still has nothing after 10s, use the YouTube link instead */
-   const watch=()=>{clearTimeout(timer);if(t.yt&&order.includes("yt"))timer=setTimeout(()=>{if(!live()||!v.isConnected||!want||v.readyState>=3)return;v.onerror=null;v.removeAttribute("src");v.load();why="AnimeThemes was taking too long.";next()},10000)};
-   v.controls=true;v.preload="auto";v.autoplay=want;if(want)watch();media={play:()=>{v.play().catch(()=>{});watch()},pause:()=>{clearTimeout(timer);v.pause()}};v.src=t.video+(t.from||t.to?"#t="+(t.from||0)+(t.to?","+t.to:""):"");
-   v.onerror=()=>{clearTimeout(timer);why="The AnimeThemes video wouldn't load.";next()};box.replaceChildren(v);note((why?why+" ":"")+"Playing from AnimeThemes (no ads).");return}
+   const v=el("video"),urls=[],add=()=>{for(const u of [t.video,...(t.videos||[])])if(u&&!urls.includes(u))urls.push(u)};add();
+   let i=0,timer=0,fresh=false;const set=()=>{v.src=urls[i]+(t.from||t.to?"#t="+(t.from||0)+(t.to?","+t.to:""):"")};
+   /* a copy that errors or hangs: try the other copies, then fresh links from AnimeThemes, then YouTube */
+   const fail=async msg=>{clearTimeout(timer);if(!live()||!v.isConnected)return;i++;
+    if(i>=urls.length&&!fresh){fresh=true;v.removeAttribute("src");v.load();await Promise.race([findTheme(x,true),wait(8000)]);if(!live())return;add()}
+    if(i<urls.length){set();v.autoplay=want;if(want)media.play();return}
+    v.onerror=null;why=msg;next()};
+   const watch=()=>{clearTimeout(timer);if(i+1<urls.length||t.yt&&order.includes("yt"))timer=setTimeout(()=>{if(want&&v.readyState<3)fail("AnimeThemes was taking too long.")},10000)};
+   v.controls=true;v.preload="auto";v.autoplay=want;media={play:()=>{v.play().catch(()=>{});watch()},pause:()=>{clearTimeout(timer);v.pause()}};
+   v.onerror=()=>{if(v.getAttribute("src"))fail("The AnimeThemes video wouldn't load.")};set();if(want)watch();
+   box.replaceChildren(v);note((why?why+" ":"")+"Playing from AnimeThemes (no ads).");return}
   if(!t.yt)return next();
   if(location.protocol=="file:"){why="YouTube only plays on the hosted site.";return next()}
   const id=t.yt,d=el("div");box.replaceChildren(d);note((why?why+" ":"")+(x._err?"Couldn't reach AnimeThemes ("+x._err+"). ":"")+"Playing from YouTube.");

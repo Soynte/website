@@ -221,7 +221,7 @@ $("popular").onclick=()=>{const k=S.cur;let n=0;for(const [anime,song,artist,yt,
   const slug=sl||k.toUpperCase()+"1";B.items.push({id:uid(),z:"pool",t:`${anime} ${slug} · ${song}`,img:`https://i.ytimg.com/vi/${yt}/hqdefault.jpg`,th:{anime,slug,song,artist,video:"",yt}});n++}
  draw();say(n?`Added ${n}. Press ▶ to play.`:"You already have all of these.")};
 /* player: ad-free AnimeThemes first, YouTube as backup; dead videos are skipped */
-function adfree(){try{return localStorage.getItem("shelfrank_src")!="yt"}catch{return true}}
+function adfree(){try{return localStorage.getItem("shelfrank_src")=="at"}catch{return false}}
 let ytReady=null;
 function loadYT(){return ytReady||=new Promise((ok,no)=>{if(window.YT?.Player)return ok();window.onYouTubeIframeAPIReady=ok;
  const c=document.createElement("script");c.src="https://www.youtube.com/iframe_api";c.onerror=no;document.head.append(c);setTimeout(no,8000)}).catch(e=>{ytReady=null;throw e})}

@@ -249,14 +249,17 @@ function ytFind(x,skip){const t=x.th;if(t.yt&&!skip)return Promise.resolve("");i
   const ids=(j.items||[]).map(i=>i.id.videoId).filter(i=>i&&i!=skip);if(!ids.length)return"none";
   const r2=await fetch("https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,status&id="+ids.join(",")+"&key="+k),j2=await r2.json();
   if(!r2.ok)throw Error((j2.error?.message||"YouTube refused the request.").replace(/<[^>]*>/g,""));
-  const A=norm(t.anime).slice(0,12),S=norm(t.song);let best=null,bs=0;
+  const A=norm(t.anime.split(/[:\-–]|season|part|arc/i)[0]).slice(0,14),S=norm(t.song);let best=null,bs=0;
   for(const v of j2.items||[]){if(v.id==skip)continue;const ti=v.snippet.title,n=norm(ti),d=secs(v.contentDetails.duration);
    if(v.status&&v.status.embeddable===false||v.status?.privacyStatus&&v.status.privacyStatus!="public")continue;
    if(d<60||d>150||BADT.test(ti))continue;
+   const nd=norm(ti+" "+(v.snippet.description||"").slice(0,600));
+   if(S&&!n.includes(S))continue;
+   if(A&&!nd.includes(A))continue;
    let sc=0;if(OFFC.test(v.snippet.channelTitle))sc+=3;if(/creditless|non.?credit|\bncop\b|\bnced\b|clean/i.test(ti))sc+=2;
    if(new RegExp(ty=="ending"?"ending|\\bed\\b":"opening|\\bop\\b","i").test(ti))sc+=2;if(S&&n.includes(S))sc+=2;if(A&&n.includes(A))sc+=2;sc-=Math.abs(d-90)/60;
    if(sc>bs){bs=sc;best=v.id}}
-  if(!best||bs<3)return"none";t.yt=best;t.v=2;persist();return""}catch(e){return e.message}finally{PEND.delete(t)}})();PEND.set(t,pr);return pr}
+  if(!best||bs<3)return"none";t.yt=best;t.v=3;persist();return""}catch(e){return e.message}finally{PEND.delete(t)}})();PEND.set(t,pr);return pr}
 const ytWhy=c=>c=="nokey"?"This song has no YouTube link yet. Add your free YouTube key with 🔑 under More options (or 🔎 Find all YouTube links), or paste a link.":c=="none"?"YouTube had no result for this song. Paste a link under More options.":"YouTube search failed: "+c;
 async function mount(box,x,note,first,hold){const t=x.th,me=box._run={},live=()=>box._run==me&&box.isConnected;let want=!hold,media=null;
  box._play=()=>{want=true;media?.play()};box._pause=()=>{want=false;media?.pause()};
@@ -295,7 +298,7 @@ function play(x){const t=x.th,q=[t.anime,t.slug.replace("OP","opening ").replace
  const more=el("details","more");more.append(el("summary",null,"More options (change video, start and end time)"),r4,r2,r1,r3);P.append(el("h3",null,(t.song||t.slug)+(t.artist?" — "+t.artist:"")),el("p","mut",t.anime+" · "+t.slug),screen,info,more);open_(P);mount(screen,x,say2)}
 /* bulk YouTube lookup */
 $("findAll").onclick=()=>{if(busy){say("Wait for the current lookup to finish.");return}
- const L=B.items.filter(x=>x.th&&(!x.th.yt||(!x.th.v&&x.th.yt!=known(S.cur,x.th.song)))),info=el("p","mut"),r=el("div","row"),ki=el("input","field grow");
+ const L=B.items.filter(x=>x.th&&(!x.th.yt||(x.th.v!=1&&x.th.v!=3&&x.th.yt!=known(S.cur,x.th.song)))),info=el("p","mut"),r=el("div","row"),ki=el("input","field grow");
  ki.type="password";ki.placeholder=key()?"API key saved (paste a new one to replace it)":"Paste your YouTube Data API key";
  let stop=false;
  const go=btn(`Find links for ${L.length} songs`,async()=>{
@@ -303,10 +306,10 @@ $("findAll").onclick=()=>{if(busy){say("Wait for the current lookup to finish.")
   if(ki.value.trim()){try{localStorage.setItem("shelfrank_yt",ki.value.trim())}catch{info.textContent="This browser wouldn't save the key.";return}ki.value=""}
   if(!key()){info.textContent="Paste your API key first.";return}
   go.disabled=busy=true;let found=0,none=0,end="";onClose=()=>{stop=true};
-  for(const [i,x] of L.entries()){if(stop)break;if(x.th.v==2)continue;
+  for(const [i,x] of L.entries()){if(stop)break;if(x.th.v==3)continue;
    info.textContent=`Searching ${i+1} of ${L.length}: ${x.t}. Close this to stop.`;
-   const c=await ytFind(x,x.th.yt||"x");
-   if(!c)found++;else if(c=="none")none++;
+   const old=x.th.yt,c=await ytFind(x,old||"x");
+   if(!c)found++;else if(c=="none"){none++;if(old&&old!=known(S.cur,x.th.song)){x.th.yt="";delete x.th.v;persist()}}
    else{end=/quota/i.test(c)?"You've used up today's free searches. Run this again tomorrow and it'll pick up where it stopped.":"Stopped: "+c;break}
    await wait(250)}
   busy=go.disabled=false;onClose=null;

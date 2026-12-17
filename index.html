@@ -162,27 +162,31 @@ $("mal").onchange=async v=>{const f=v.target.files[0];if(!f)return;const d=new D
 /* openings, endings, characters */
 $("pick").onclick=()=>{if(busy)return;const src=S.boards.anime.items.filter(x=>x.aid);
  if(!src.length){say("Import your list on the Anime tab first (if you imported before today, import it again).");return}
- const h=el("h3",null,"Which anime?"),note=el("p","mut","Choose up to 25 at a time."),bar=el("div","row tabs"),L=el("div","list"),on=new Set();
+ const h=el("h3",null,"Which anime?"),note=el("p","mut","Pick some, or get all of them at once. Big lists take about a minute per 70 anime, so keep this tab open."),bar=el("div","row tabs"),L=el("div","list"),on=new Set();
  const rows=src.map(x=>{const l=el("label"),c=el("input");c.type="checkbox";c.onchange=()=>{c.checked?on.add(x):on.delete(x);upd()};l.append(c,el("span",null,x.t));L.append(l);return{x,l,c}});
- const go=btn("",()=>{const c=[...on].slice(0,25);close_();load(S.cur,c)},"pri");
- function upd(){go.textContent=`Get them (${Math.min(on.size,25)})`;go.disabled=!on.size}
+ const go=btn("",()=>{const c=[...on];close_();load(S.cur,c)},"pri");
+ function upd(){go.textContent=`Get selected (${on.size})`;go.disabled=!on.size}
  const picked=new Set();
  for(const [id,name] of TABS){const b=btn(name,()=>{picked.has(id)?picked.delete(id):picked.add(id);b.classList.toggle("on");for(const r of rows)r.l.hidden=picked.size&&!picked.has(st(r.x))});bar.append(b)}
- bar.append(btn("Select shown",()=>{for(const r of rows)if(!r.l.hidden&&on.size<25){r.c.checked=true;on.add(r.x)}upd()}));
- upd();const foot=el("div","row");foot.append(go);open_(h,note,bar,foot,L)};
+ bar.append(btn("Select shown",()=>{for(const r of rows)if(!r.l.hidden){r.c.checked=true;on.add(r.x)}upd()}));
+ upd();const every=btn("",()=>{const c=rows.filter(r=>!r.l.hidden).map(r=>r.x);if(!c.length)return;close_();load(S.cur,c)},"pri");
+ const count=()=>every.textContent=`⚡ Get all ${rows.filter(r=>!r.l.hidden).length}`;count();bar.addEventListener("click",count);
+ const foot=el("div","row");foot.append(every,go);open_(h,note,bar,foot,L)};
 async function load(kind,list){busy=true;const T=S.boards[kind],have=new Set(T.items.map(x=>x.key));let k=0,fail=0;
  const add=(key,o)=>{if(have.has(key))return;have.add(key);T.items.push({id:uid(),key,z:"pool",...o});k++};
  if(kind=="char"){for(let i=0;i<list.length;i+=5){say(`Looking up characters... ${i}/${list.length}`);
-   try{const d=await gql(`query($i:[Int]){Page(perPage:5){media(id_in:$i){characters(sort:[ROLE,RELEVANCE],perPage:15){nodes{id name{full} image{large}}}}}}`,{i:list.slice(i,i+5).map(x=>x.aid)});
+   try{let d;for(let tries=0;;tries++){try{d=await gql(`query($i:[Int]){Page(perPage:5){media(id_in:$i){characters(sort:[ROLE,RELEVANCE],perPage:15){nodes{id name{full} image{large}}}}}}`,{i:list.slice(i,i+5).map(x=>x.aid)});break}catch(e){if(tries>=2)throw e;say(`AniList is busy, waiting a moment... ${i}/${list.length}`);await wait(30000)}}
     for(const m of d.Page.media)for(const c of m.characters.nodes)add("c"+c.id,{t:c.name.full,img:c.image.large})}catch{fail+=Math.min(5,list.length-i)}
    await wait(800)}
  }else{const ty=kind.toUpperCase();for(const [i,a] of list.entries()){say(`Looking up ${a.t}... ${i+1}/${list.length}`);
-   try{const r=await fetch(`https://api.animethemes.moe/anime?filter[has]=resources&filter[site]=AniList&filter[external_id]=${a.aid}&include=animethemes.song.artists,animethemes.animethemeentries.videos`);
-    if(!r.ok)throw 0;const d=await r.json();
+   try{let r;for(let tries=0;;tries++){r=await fetch(`https://api.animethemes.moe/anime?filter[has]=resources&filter[site]=AniList&filter[external_id]=${a.aid}&include=animethemes.song.artists,animethemes.animethemeentries.videos`).catch(()=>null);
+     if(r?.ok||tries>=3||(r&&r.status!=429&&r.status<500))break;
+     say(`AnimeThemes is busy, waiting a moment... ${i+1}/${list.length}`);await wait(r?.status==429?(+r.headers.get("retry-after")||30)*1000:5000)}
+    if(!r?.ok)throw 0;const d=await r.json();
     for(const an of d.anime||[])for(const t of an.animethemes||[])if(t.type==ty){const vid=(t.animethemeentries||[]).flatMap(e=>e.videos||[])[0]?.link||"";
      add(`${a.aid}-${t.slug}`,{t:`${a.t} ${t.slug}${t.song?.title?" · "+t.song.title:""}`,img:a.img,th:{anime:a.t,slug:t.slug,song:t.song?.title||"",artist:(t.song?.artists||[]).map(z=>z.name).join(", "),video:vid,yt:known(kind,t.song?.title)}})}
    }catch{fail++}
-   await wait(750)}}
+   persist();await wait(750)}}
  busy=false;draw();say(`Added ${k}.`+(fail?` ${fail} anime couldn't be looked up. Try them again in a minute (lookups don't work at the Claude link, only in shelfrank.html).`:""))}
 /* built-in YouTube links: [anime, song, artist, video id] */
 const POP={op:[["Attack on Titan","Guren no Yumiya","Linked Horizon","NgU7SseSim4"],["Demon Slayer","Gurenge","LiSA","pmanD_s7G3U"],["Jujutsu Kaisen","Kaikai Kitan","Eve","GwaRztMaoY0"],["Fullmetal Alchemist: Brotherhood","again","YUI","45yi7bopMu0"],["Death Note","the WORLD","NIGHTMARE","Bt3D3Ca9nww"],["Frieren","Yuusha","YOASOBI","JPDj8kVtf94"],["Oshi no Ko","Idol","YOASOBI","ZYlaUrj2Zkk"],["Chainsaw Man","KICK BACK","Kenshi Yonezu","dFlDRhvM4L0"],["Tokyo Ghoul","unravel","TK from Ling tosite sigure","7aMOurgDB-o"],["Naruto Shippuden","Silhouette","KANA-BOON","zVgKnfN9i34","OP16"],["One Piece","We Are!","Hiroshi Kitadani","TFDDwEQhexs"]],

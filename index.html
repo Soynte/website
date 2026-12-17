@@ -221,7 +221,6 @@ $("popular").onclick=()=>{const k=S.cur;let n=0;for(const [anime,song,artist,yt,
   const slug=sl||k.toUpperCase()+"1";B.items.push({id:uid(),z:"pool",t:`${anime} ${slug} · ${song}`,img:`https://i.ytimg.com/vi/${yt}/hqdefault.jpg`,th:{anime,slug,song,artist,video:"",yt}});n++}
  draw();say(n?`Added ${n}. Press ▶ to play.`:"You already have all of these.")};
 /* player: ad-free AnimeThemes first, YouTube as backup; dead videos are skipped */
-function adfree(){try{return localStorage.getItem("shelfrank_src")=="at"}catch{return false}}
 let ytReady=null;
 function loadYT(){return ytReady||=new Promise((ok,no)=>{if(window.YT?.Player)return ok();window.onYouTubeIframeAPIReady=ok;
  const c=document.createElement("script");c.src="https://www.youtube.com/iframe_api";c.onerror=no;document.head.append(c);setTimeout(no,8000)}).catch(e=>{ytReady=null;throw e})}
@@ -234,64 +233,49 @@ async function themesFor(aid){let r=null;
  if(!r)throw Error("couldn't connect");if(!r.ok)throw Error("error "+r.status);
  const j=await r.json();if(j.errors?.length||!j.data)throw Error(j.errors?.[0]?.message||"empty answer");
  return [j.data.findAnimeByExternalSite||[]].flat().flatMap(an=>(an.animethemes||[]).map(t=>({type:t.type,slug:t.slug||t.type,song:t.song?.title?.romaji||"",videos:[...new Set((t.animethemeentries||[]).flatMap(e=>(e.videos?.nodes||[]).map(v=>v.link)))]})).map(t=>({...t,video:t.videos[0]||""})))}
-async function findTheme(x,force){const t=x.th;if(!force&&(t.video||t.looked2))return;
- const aid=POP_IDS[t.anime]||S.boards.anime.items.find(a=>a.t==t.anime)?.aid;if(!aid)return;
- try{const L=await themesFor(aid),ty=t.slug.slice(0,2),m=L.find(h=>h.type==ty&&norm(h.song)==norm(t.song))||L.find(h=>h.slug==t.slug);
-  if(m){t.video=m.video;t.videos=m.videos}t.looked2=true;persist()}catch(e){x._err=e.message}}
+/* YouTube search for a song that has no link yet (needs the free API key) */
+const ytQ=t=>[t.anime,t.slug.replace("OP","opening ").replace("ED","ending "),t.song].join(" ");
+const PEND=new WeakMap();
+function ytFind(x){const t=x.th;if(t.yt)return Promise.resolve("");if(!key())return Promise.resolve("nokey");
+ if(PEND.has(t))return PEND.get(t);const pr=(async()=>{try{const r=await fetch("https://www.googleapis.com/youtube/v3/search?part=id&type=video&videoEmbeddable=true&maxResults=1&q="+encodeURIComponent(ytQ(t))+"&key="+encodeURIComponent(key())),j=await r.json();
+  if(!r.ok)throw Error((j.error?.message||"YouTube refused the request.").replace(/<[^>]*>/g,""));
+  const id=j.items?.[0]?.id?.videoId;if(!id)return"none";t.yt=id;persist();return""}catch(e){return e.message}finally{PEND.delete(t)}})();PEND.set(t,pr);return pr}
+const ytWhy=c=>c=="nokey"?"This song has no YouTube link yet. Add your free YouTube key with 🔑 under More options (or 🔎 Find all YouTube links), or paste a link.":c=="none"?"YouTube had no result for this song. Paste a link under More options.":"YouTube search failed: "+c;
 async function mount(box,x,note,first,hold){const t=x.th,me=box._run={},live=()=>box._run==me&&box.isConnected;let want=!hold,media=null;
  box._play=()=>{want=true;media?.play()};box._pause=()=>{want=false;media?.pause()};
  box.replaceChildren();note("Loading...");
- let order=first?[first,first=="yt"?"at":"yt"]:adfree()?["at","yt"]:["yt","at"];
- if(order[0]=="at"||!t.yt)await Promise.race([findTheme(x),wait(t.yt?5000:25000)]);
+ if(!t.yt&&location.protocol!="file:"){note("Searching YouTube...");const c=await ytFind(x);if(!live())return;if(c){const w=el("div");w.style.cssText="display:grid;place-content:center;justify-items:center;gap:10px;text-align:center;padding:10px";w.append(btn("↻ Try again",()=>mount(box,x,note,first)));box.replaceChildren(w);note(ytWhy(c));return}}
+ if(!t.yt){note("No YouTube link yet. Paste one under More options.");return}
+ if(location.protocol=="file:"){note("YouTube only plays on the hosted site.");return}
+ const d=el("div");box.replaceChildren(d);note("Playing from YouTube.");
+ try{await loadYT()}catch{if(!live())return;const w=el("div");w.style.cssText="display:grid;place-content:center;justify-items:center;gap:10px";w.append(btn("↻ Try again",()=>mount(box,x,note,first)));box.replaceChildren(w);note("YouTube's player couldn't load (an extension may be blocking it).");return}
  if(!live())return;
- let why="";
- const next=async()=>{if(!live())return;const k=order.shift();
-  if(!k){const w=el("div");w.style.cssText="display:grid;place-content:center;justify-items:center;gap:10px";w.append(el("span",null,"Couldn't load this video"),btn("↻ Try again",()=>mount(box,x,note,first)));box.replaceChildren(w);
-   note((why||"No video found for this one.")+" If it keeps happening, open ▶ on its card and use More options to search or paste a link.");return}
-  if(k=="at"){if(!t.video)return next();
-   const v=el("video"),urls=[],add=()=>{for(const u of [t.video,...(t.videos||[])])if(u&&!urls.includes(u))urls.push(u)};add();
-   let i=0,timer=0,fresh=false;const set=()=>{v.src=urls[i]+(t.from||t.to?"#t="+(t.from||0)+(t.to?","+t.to:""):"")};
-   /* a copy that errors or hangs: try the other copies, then fresh links from AnimeThemes, then YouTube */
-   const fail=async msg=>{clearTimeout(timer);if(!live()||!v.isConnected)return;i++;
-    if(i>=urls.length&&!fresh){fresh=true;v.removeAttribute("src");v.load();await Promise.race([findTheme(x,true),wait(8000)]);if(!live())return;add()}
-    if(i<urls.length){set();v.autoplay=want;if(want)media.play();return}
-    v.onerror=null;why=msg;next()};
-   const watch=()=>{clearTimeout(timer);if(i+1<urls.length||t.yt&&order.includes("yt"))timer=setTimeout(()=>{if(want&&v.readyState<3)fail("AnimeThemes was taking too long.")},10000)};
-   v.controls=true;v.preload="auto";v.autoplay=want;media={play:()=>{v.play().catch(()=>{});watch()},pause:()=>{clearTimeout(timer);v.pause()}};
-   v.onerror=()=>{if(v.getAttribute("src"))fail("The AnimeThemes video wouldn't load.")};set();if(want)watch();
-   box.replaceChildren(v);note((why?why+" ":"")+"Playing from AnimeThemes (no ads).");return}
-  if(!t.yt)return next();
-  if(location.protocol=="file:"){why="YouTube only plays on the hosted site.";return next()}
-  const id=t.yt,d=el("div");box.replaceChildren(d);note((why?why+" ":"")+(x._err?"Couldn't reach AnimeThemes ("+x._err+"). ":"")+"Playing from YouTube.");
-  try{await loadYT()}catch{if(!live())return;why="YouTube's player couldn't load (an extension may be blocking it).";return next()}
-  if(!live())return;
-  const vars={autoplay:want?1:0};media=null;if(t.from)vars.start=t.from;if(t.to)vars.end=t.to;
-  new YT.Player(d,{videoId:id,playerVars:vars,events:{onReady:e=>{if(!live())return;const q=e.target;media={play:()=>q.playVideo(),pause:()=>q.pauseVideo()};want?q.playVideo():q.pauseVideo()},onStateChange:e=>{if(e.data==1&&!want)e.target.pauseVideo()},onError:e=>{why=[100,101,150].includes(e.data)?"That YouTube video is private, deleted or can't be embedded.":"That YouTube video wouldn't play.";next()}}})};
- next()}
+ const vars={autoplay:want?1:0};if(t.from)vars.start=t.from;if(t.to)vars.end=t.to;
+ new YT.Player(d,{videoId:t.yt,playerVars:vars,events:{onReady:e=>{if(!live())return;const q=e.target;media={play:()=>q.playVideo(),pause:()=>q.pauseVideo()};want?q.playVideo():q.pauseVideo()},onStateChange:e=>{if(e.data==1&&!want)e.target.pauseVideo()},
+  onError:e=>{if(!live())return;const w=el("div");w.style.cssText="display:grid;place-content:center;justify-items:center;gap:10px;text-align:center;padding:10px";w.append(btn("Find another on YouTube",async()=>{t.yt="";const c=await ytFind(x);c?note(ytWhy(c)):mount(box,x,note,first)}));box.replaceChildren(w);
+   note([100,101,150].includes(e.data)?"That YouTube video is private, deleted or can't be embedded.":"That YouTube video wouldn't play.")}}})}
 /* player */
 const ytId=s=>(s.match(/(?:youtu\.be\/|[?&]v=|embed\/|shorts\/)([\w-]{11})/)||[])[1]||"";
 function key(){try{return localStorage.getItem("shelfrank_yt")||""}catch{return""}}
 function play(x){const t=x.th,q=[t.anime,t.slug.replace("OP","opening ").replace("ED","ending "),t.song].join(" "),P=el("div");P.id="player";
  const info=el("p","mut"),screen=el("div"),r1=el("div","row"),r2=el("div","row");
  const say2=m=>info.textContent=m;
- function yt(){mount(screen,x,say2,"yt")}
- function theme(){mount(screen,x,say2,"at")}
+ function yt(){mount(screen,x,say2)}
+ 
  const inp=el("input","field grow");inp.placeholder="Paste a YouTube link for this song";
  r1.append(inp,btn("Use link",()=>{const id=ytId(inp.value);if(!id){info.textContent="That doesn't look like a YouTube link.";return}t.yt=id;persist();yt()}));
  const a=el("a","btn","Search on YouTube");a.href="https://www.youtube.com/results?search_query="+encodeURIComponent(q);a.target="_blank";a.rel="noopener";a.style.cssText="color:inherit;text-decoration:none";
- r2.append(a,btn("Find another on YouTube",()=>auto()),btn("🔑 API key",()=>{r3.hidden=!r3.hidden}),btn("AnimeThemes (no ads)",theme),srcBtn());
+ r2.append(a,btn("Find another on YouTube",()=>auto()),btn("🔑 API key",()=>{r3.hidden=!r3.hidden}));
  async function auto(){if(!key()){r3.hidden=false;more.open=true;info.textContent="Automatic search needs a free YouTube Data API key. Add it below once.";return}
-   if(location.protocol=="file:"){theme();info.textContent="YouTube only plays on the hosted site (Netlify). Playing from AnimeThemes for now.";return}
-   screen.replaceChildren();info.textContent="Searching YouTube...";try{const r=await fetch("https://www.googleapis.com/youtube/v3/search?part=id&type=video&videoEmbeddable=true&maxResults=1&q="+encodeURIComponent(q)+"&key="+encodeURIComponent(key())),j=await r.json();
-    const id=j.items?.[0]?.id?.videoId;if(!id)throw Error(j.error?.message||"No result.");if(!P.isConnected)return;t.yt=id;persist();yt()}catch(e){if(!P.isConnected)return;theme();info.textContent="YouTube search failed: "+e.message.replace(/<[^>]*>/g,"")+(t.video?" Playing from AnimeThemes instead.":"")}}
+   if(location.protocol=="file:"){info.textContent="YouTube only plays on the hosted site.";return}
+   screen.replaceChildren();info.textContent="Searching YouTube...";t.yt="";const c=await ytFind(x);if(!P.isConnected)return;c?info.textContent=ytWhy(c):yt()}
  const r3=el("div","row"),ki=el("input","field grow");ki.type="password";ki.placeholder="YouTube Data API key (stays in this browser)";r3.hidden=true;
  r3.append(ki,btn("Save key",()=>{try{localStorage.setItem("shelfrank_yt",ki.value.trim());r3.hidden=true;if(t.yt)yt();else auto();}catch{info.textContent="This browser wouldn't save the key."}}));
  const r4=el("div","row"),ts=el("input","field"),te=el("input","field"),sec=v=>{const a=v.trim();return/^\d+(:\d{1,2})?$/.test(a)?a.split(":").reduce((m,n)=>m*60+ +n,0):a?NaN:0},fmt=n=>n?Math.floor(n/60)+":"+String(n%60).padStart(2,"0"):"";
  ts.placeholder="Start (0:45)";te.placeholder="End (1:30)";ts.style.width=te.style.width="130px";ts.value=fmt(t.from);te.value=fmt(t.to);
  r4.append(ts,te,btn("Play this part",()=>{const a=sec(ts.value),b=sec(te.value);if(isNaN(a)||isNaN(b)||(b&&b<=a)){info.textContent="Use times like 0:45 and 1:30, with the end after the start.";return}
   if(!t.yt){info.textContent="Start and end times work on YouTube videos. Add a YouTube link first.";return}t.from=a;t.to=b;persist();yt()}));
- const more=el("details","more");more.append(el("summary",null,"More options (change video, start and end time)"),r4,r2,r1,r3);P.append(el("h3",null,(t.song||t.slug)+(t.artist?" — "+t.artist:"")),el("p","mut",t.anime+" · "+t.slug),screen,info,more);open_(P);!t.yt&&!t.video&&key()?auto():mount(screen,x,say2)}
-function srcBtn(){const b=btn("",()=>{try{localStorage.setItem("shelfrank_src",adfree()?"yt":"at")}catch{}set()}),set=()=>b.textContent=adfree()?"Default: no ads":"Default: YouTube";set();return b}
+ const more=el("details","more");more.append(el("summary",null,"More options (change video, start and end time)"),r4,r2,r1,r3);P.append(el("h3",null,(t.song||t.slug)+(t.artist?" — "+t.artist:"")),el("p","mut",t.anime+" · "+t.slug),screen,info,more);open_(P);mount(screen,x,say2)}
 /* bulk YouTube lookup */
 $("findAll").onclick=()=>{if(busy){say("Wait for the current lookup to finish.");return}
  const L=B.items.filter(x=>x.th&&!x.th.yt),info=el("p","mut"),r=el("div","row"),ki=el("input","field grow");
@@ -316,7 +300,7 @@ $("findAll").onclick=()=>{if(busy){say("Wait for the current lookup to finish.")
   go.textContent="Save key";go.onclick=()=>{const v=ki.value.trim();if(!v){info.textContent="Paste your API key first.";return}
    try{localStorage.setItem("shelfrank_yt",v);ki.value="";info.textContent="Key saved."}catch{info.textContent="This browser wouldn't save the key."}};
   info.textContent=n?`All ${n} ${what} on this tab already have a YouTube link. Add more with "Get ${what} from my anime", then come back.`:`You don't have any ${what} here yet. Close this and click "Get ${what} from my anime" first.`}
- r.append(go);open_(el("h3",null,"🔎 Find all YouTube links"),el("p","mut","Searches YouTube for every song on this tab that has no link yet and saves the top result. A free key covers about 100 songs a day. Songs still play from AnimeThemes first."),ki,r,info);ki.style.width="100%"};
+ r.append(go);open_(el("h3",null,"🔎 Find all YouTube links"),el("p","mut","Searches YouTube for every song on this tab that has no link yet and saves the top result. A free key covers about 100 songs a day. Songs always play from YouTube."),ki,r,info);ki.style.width="100%"};
 /* autorank, undo */
 function snapshot(){before={b:S.cur,z:B.items.map(x=>[x.id,x.z])};$("undo").hidden=false}
 $("auto").onclick=()=>{const n=B.tiers.length,L=visible().filter(x=>x.sc>0);
@@ -358,9 +342,7 @@ function contender(x,pick){const w=el("div"),scr=el("div","scr"),box=el("div","m
  if(x.th)setTimeout(()=>mount(box,x,m=>{note.textContent=m},null,true));
  else{p.disabled=true;p.textContent="No video"}
  w.append(scr,note,el("b",null,t.song||x.t),el("small",null,t.anime?t.anime+" · "+t.slug:""),btn("This one wins",pick,"pri"));return w}
-let warmed=[];
-function warm(pair){warmed.forEach(v=>{v.removeAttribute("src");v.load()});warmed=[];
- for(const x of pair||[])if(x?.th)findTheme(x).then(()=>{if(x.th.video&&adfree()){const v=el("video");v.preload="auto";v.muted=true;v.src=x.th.video;warmed.push(v)}})}
+function warm(pair){for(const x of pair||[])if(x?.th&&!x.th.yt&&key())ytFind(x)}
 function bracketOf(P,picks){const n=P.length;let size=2;while(size<n)size*=2;const total=Math.log2(size);
  /* the first players get byes, so every later round is a full set of 1v1s */
  const byes=size-n;let cur=P.slice(0,byes).map(x=>[x,null]);for(let i=byes;i<n;i+=2)cur.push([P[i],P[i+1]]);

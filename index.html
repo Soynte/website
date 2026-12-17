@@ -3,7 +3,8 @@
 <title>Shelfrank</title>
 <meta name="claude:search" content="An anime tier list maker with boards for anime, openings, endings and characters. Drag cards into S to F tiers, autorank by score, run a versus mode, filter by status, genre and year, and get watch-next picks. Dark look with bright tier colors.">
 <style>
-:root{--bg:#0d0e15;--panel:#181a26;--ink:#f3f1ea;--mut:#9a9caf;--acc:#ff5d73;--line:#363949}
+option{background:#181a26;color:#f3f1ea}
+:root{color-scheme:dark;--bg:#0d0e15;--panel:#181a26;--ink:#f3f1ea;--mut:#9a9caf;--acc:#ff5d73;--line:#363949}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;color:var(--ink);font:15px system-ui,sans-serif;min-height:100vh;background:radial-gradient(900px 420px at 15% -10%,#ff5d7322,transparent),radial-gradient(900px 420px at 95% 0,#7c5cff22,transparent),var(--bg)}
 button,input,textarea,select{font:inherit;color:inherit}
@@ -18,9 +19,9 @@ button,.btn,select{cursor:pointer}button:hover,.btn:hover{border-color:var(--acc
 <main>
 <style>#title{width:100%;background:none;border:0;font-size:20px;font-weight:600;padding:6px 0;outline:none}
 .tier{display:flex;background:var(--panel);border:1px solid #ffffff0d;border-radius:14px;margin-bottom:8px;overflow:hidden;min-height:120px}
-.lab{width:84px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#111}
-.lab input[type=text]{width:100%;background:none;border:0;text-align:center;font-size:26px;font-weight:800;color:#111}
-.lab div{display:flex;gap:2px;align-items:center}.lab button{background:none;border:0;color:#111;padding:2px 3px}.lab input[type=color]{width:20px;height:20px;border:0;padding:0;background:none}
+.lab{width:84px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.lab input[type=text]{width:100%;background:none;border:0;text-align:center;font-size:26px;font-weight:800;color:inherit}
+.lab div{display:flex;gap:2px;align-items:center}.lab button{background:none;border:0;color:inherit;padding:2px 3px}.lab input[type=color]{width:20px;height:20px;border:0;padding:0;background:none}
 .zone{flex:1;display:flex;flex-wrap:wrap;gap:6px;padding:6px;align-content:flex-start;min-width:0;border-radius:10px;transition:background .15s}
 .zone.over{background:#ff5d7314}
 .it{width:76px;height:106px;border-radius:8px;background:#2c3042 center/cover;display:flex;align-items:flex-end;position:relative;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden;box-shadow:0 3px 10px #0008}
@@ -65,6 +66,7 @@ const BOARDS=[["anime","Anime"],["op","Openings"],["ed","Endings"],["char","Char
 const mkBoard=(title,items=[])=>({title,tiers:[["S","#ff6b6b"],["A","#ff9f5a"],["B","#ffd166"],["C","#a8e06c"],["D","#5ec8d8"],["F","#a78bfa"]].map(([n,c])=>({id:uid(),n,c})),items});
 const fresh=()=>({cur:"anime",boards:{anime:mkBoard("My anime tier list"),op:mkBoard("My openings tier list"),ed:mkBoard("My endings tier list"),char:mkBoard("My characters tier list")}});
 let S,B,sel=new Set(),before=null,busy=false;
+function ink(h){const [r,g,b]=[1,3,5].map(i=>{const v=parseInt(h.slice(i,i+2),16)/255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*r+.7152*g+.0722*b>.18?"#111":"#fff"}
 function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
 function btn(txt,f,cls){const b=el("button",cls,txt);b.onclick=f;return b}
 function say(t){$("msg").textContent=t}
@@ -93,7 +95,7 @@ function draw(){B=S.boards[S.cur];const an=S.cur=="anime";
  $("popular").hidden=!POP[S.cur];$("popular").textContent=S.cur=="ed"?"⭐ Add 11 popular endings":"⭐ Add 11 popular openings";
  if(an){fill("genre",[...new Set(B.items.flatMap(x=>x.g||[]))].sort());const ys=[...new Set(B.items.map(x=>x.y).filter(Boolean))].sort((a,b)=>b-a);fill("from",ys);fill("to",ys)}
  $("title").value=B.title;const T=$("tiers");T.replaceChildren();
- B.tiers.forEach((t,i)=>{const r=el("div","tier"),l=el("div","lab");l.style.background=t.c;
+ B.tiers.forEach((t,i)=>{const r=el("div","tier"),l=el("div","lab");l.style.background=t.c;l.style.color=ink(t.c);
   const n=el("input");n.type="text";n.value=t.n;n.onchange=()=>{t.n=n.value;persist()};
   const d=el("div"),c=el("input");c.type="color";c.value=t.c;c.onchange=()=>{t.c=c.value;draw()};
   d.append(btn("↑",()=>{if(i){[B.tiers[i-1],B.tiers[i]]=[t,B.tiers[i-1]];draw()}}),c,btn("×",()=>{B.items.forEach(x=>{if(x.z==t.id)x.z="pool"});B.tiers.splice(i,1);draw()}));
@@ -256,7 +258,7 @@ $("save").onclick=async()=>{const W=1000,L=110,w=96,h=134,g=8,per=Math.floor((W-
  const c=el("canvas");c.width=W;c.height=70+rows.reduce((a,r)=>a+r.H+6,0);const q=c.getContext("2d");
  q.fillStyle="#12131a";q.fillRect(0,0,W,c.height);q.fillStyle="#f3f1ea";q.font="600 30px system-ui";q.textBaseline="middle";q.fillText(B.title,12,36,W-24);
  let y=70;for(const r of rows){q.fillStyle="#1d1f2b";q.fillRect(0,y,W,r.H);q.fillStyle=r.t.c;q.fillRect(0,y,L,r.H);
-  q.fillStyle="#111";q.font="800 34px system-ui";q.textAlign="center";q.fillText(r.t.n,L/2,y+r.H/2,L-10);
+  q.fillStyle=ink(r.t.c);q.font="800 34px system-ui";q.textAlign="center";q.fillText(r.t.n,L/2,y+r.H/2,L-10);
   for(const [k,x] of r.it.entries()){const px=L+g+k%per*(w+g),py=y+g+Math.floor(k/per)*(h+g);
    q.fillStyle="#2c3042";q.fillRect(px,py,w,h);let ok=false;
    if(x.img){const m=new Image();m.crossOrigin="anonymous";m.src=x.img;try{await m.decode();q.drawImage(m,px,py,w,h);ok=true}catch{}}

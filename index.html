@@ -271,7 +271,10 @@ $("findAll").onclick=()=>{if(busy){say("Wait for the current lookup to finish.")
    await wait(250)}
   busy=go.disabled=false;onClose=null;
   const m=`Saved ${found} links.`+(none?` ${none} had no result.`:"")+(end?" "+end:"");info.textContent=m;say(m)},"pri");
- if(!L.length){go.disabled=true;go.textContent="Every song here already has a link"}
+ if(!L.length){const n=B.items.filter(x=>x.th).length,what=S.cur=="ed"?"endings":"openings";
+  go.textContent="Save key";go.onclick=()=>{const v=ki.value.trim();if(!v){info.textContent="Paste your API key first.";return}
+   try{localStorage.setItem("shelfrank_yt",v);ki.value="";info.textContent="Key saved."}catch{info.textContent="This browser wouldn't save the key."}};
+  info.textContent=n?`All ${n} ${what} on this tab already have a YouTube link. Add more with "Get ${what} from my anime", then come back.`:`You don't have any ${what} here yet. Close this and click "Get ${what} from my anime" first.`}
  r.append(go);open_(el("h3",null,"🔎 Find all YouTube links"),el("p","mut","Searches YouTube for every song on this tab that has no link yet and saves the top result. A free key covers about 100 songs a day. Songs still play from AnimeThemes first."),ki,r,info);ki.style.width="100%"};
 /* autorank, undo */
 function snapshot(){before={b:S.cur,z:B.items.map(x=>[x.id,x.z])};$("undo").hidden=false}

@@ -204,12 +204,12 @@ function loadYT(){return ytReady||=new Promise((ok,no)=>{if(window.YT?.Player)re
 const POP_IDS={"Attack on Titan":16498,"Demon Slayer":101922,"Jujutsu Kaisen":113415,"Fullmetal Alchemist: Brotherhood":5114,"Death Note":1535,"Frieren":154587,"Oshi no Ko":150672,"Chainsaw Man":127230,"Tokyo Ghoul":20605,"Naruto Shippuden":1735,"One Piece":21};
 /* AnimeThemes GraphQL API (their old REST API was shut off in Nov 2026) */
 async function themesFor(aid){let r=null;
- for(let tries=0;;tries++){r=await fetch("https://graphql.animethemes.moe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query:"query($id:[Int!]){filterAnimeByExternalSite(site:ANILIST,id:$id){themes{type slug song{title{romaji}} entries{videos{nodes{link}}}}}}",variables:{id:[aid]}})}).catch(()=>null);
+ for(let tries=0;;tries++){r=await fetch("https://graphql.animethemes.moe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query:"query($id:[Int!]){findAnimeByExternalSite(site:ANILIST,id:$id){themes{type slug song{title{romaji}} entries{videos{nodes{link}}}}}}",variables:{id:[aid]}})}).catch(()=>null);
   if(r?.ok||tries>=3||(r&&r.status!=429&&r.status<500))break;
   await wait(r?.status==429?(+r.headers.get("retry-after")||30)*1000:5000)}
  if(!r)throw Error("couldn't connect");if(!r.ok)throw Error("error "+r.status);
  const j=await r.json();if(j.errors?.length||!j.data)throw Error(j.errors?.[0]?.message||"empty answer");
- return (j.data.filterAnimeByExternalSite||[]).flatMap(an=>(an.themes||[]).map(t=>({type:t.type,slug:t.slug||t.type,song:t.song?.title?.romaji||"",video:(t.entries||[]).flatMap(e=>e.videos?.nodes||[])[0]?.link||""})))}
+ return [j.data.findAnimeByExternalSite||[]].flat().flatMap(an=>(an.themes||[]).map(t=>({type:t.type,slug:t.slug||t.type,song:t.song?.title?.romaji||"",video:(t.entries||[]).flatMap(e=>e.videos?.nodes||[])[0]?.link||""})))}
 async function findTheme(x){const t=x.th;if(t.video||t.looked2)return;
  const aid=POP_IDS[t.anime]||S.boards.anime.items.find(a=>a.t==t.anime)?.aid;if(!aid)return;
  try{const L=await themesFor(aid),ty=t.slug.slice(0,2),m=L.find(h=>h.type==ty&&norm(h.song)==norm(t.song))||L.find(h=>h.slug==t.slug);

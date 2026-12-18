@@ -70,6 +70,11 @@ details.more{margin-top:10px}details.more summary{cursor:pointer;color:var(--mut
 .en div:nth-child(2){min-width:0;flex:1;display:grid}.en b{font-size:12px;line-height:1.25;overflow-wrap:anywhere}.en small{font-size:10.5px}
 .en.w{border-color:#5fd38d;background:#5fd38d17}.en.w::after{content:"✓";color:#5fd38d;font-weight:700}
 .en.l{opacity:.5}.en.l b{text-decoration:line-through}.bye{text-align:center;font-size:11px;color:var(--mut)}#box img.out{max-width:100%;display:block;margin:auto}
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:14px;position:relative;margin:8px 0}.vs .card{display:flex;flex-direction:column;gap:6px;border-radius:16px;padding:10px;text-align:center;background:var(--panel);border:1px solid var(--line);cursor:pointer;transition:transform .12s,border-color .12s}
+.vs .card:hover,.vs .card:focus-visible{border-color:var(--acc);transform:translateY(-3px)}.vs .card:active{transform:scale(.98)}.vs .card .pic{aspect-ratio:2/3;max-height:52vh;width:100%;margin:0 auto;border-radius:10px;background:#2c3042 center/cover}.vs .card b{font-size:16px;line-height:1.25}.vs .card small{color:var(--mut)}
+.vs .or{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);width:40px;height:40px;border-radius:50%;background:var(--acc);color:#111;font-weight:800;font-size:13px;display:grid;place-items:center;z-index:2;pointer-events:none;box-shadow:0 2px 10px #0008}
+.pbar{height:6px;border-radius:3px;background:#ffffff14;overflow:hidden;margin:6px 0 4px}.pbar i{display:block;height:100%;background:var(--acc);transition:width .2s}.keys{color:var(--mut);font-size:12px;margin-left:6px}
+.chip{padding:3px 10px;border-radius:999px;font-weight:700;font-size:13px}.vsl{display:grid;gap:3px;margin:8px 0}.vsl select{width:100%}.menu button.on{background:#ff5d7326!important;color:var(--ink);font-weight:400}.menu button.on b{color:var(--acc)}button:disabled{opacity:.4;cursor:default}
 .duel{display:grid;grid-template-columns:1fr 1fr;gap:12px}.duel button{border-radius:16px;padding:10px}.duel .pic{aspect-ratio:2/3;max-height:48vh;margin:0 auto 8px;border-radius:10px;background:#2c3042 center/cover}
 .duel>div{display:flex;flex-direction:column;gap:6px}
 .list label{display:flex;gap:10px;align-items:center;padding:6px;border-radius:8px}.list label:hover{background:#ffffff0a}.list label.sel{background:#ff5d731f;box-shadow:inset 3px 0 var(--acc)}.list .tag{margin-left:auto;color:#7bd88f;white-space:nowrap}
@@ -206,8 +211,8 @@ $("pick").onclick=()=>{if(busy)return;const src=S.boards.anime.items.filter(x=>x
 async function load(kind,list){busy=true;let stopped=false;const prog=m=>say(m,"Stop",()=>{stopped=true;say("Stopping...")});const T=S.boards[kind],have=new Set(T.items.map(x=>x.key));let k=0,fail=0,err="";
  const add=(key,o)=>{if(have.has(key))return;have.add(key);T.items.push({id:uid(),key,z:"pool",...o});k++};
  if(kind=="char"){for(let i=0;i<list.length;i+=5){if(stopped)break;prog(`Looking up characters... ${i}/${list.length}`);
-   try{let d;for(let tries=0;;tries++){try{d=await gql(`query($i:[Int]){Page(perPage:5){media(id_in:$i){characters(sort:[ROLE,RELEVANCE],perPage:15){nodes{id name{full} image{large}}}}}}`,{i:list.slice(i,i+5).map(x=>x.aid)});break}catch(e){if(tries>=2)throw e;say(`AniList is busy, waiting a moment... ${i}/${list.length}`);await wait(30000)}}
-    for(const m of d.Page.media)for(const c of m.characters.nodes)add("c"+c.id,{t:c.name.full,img:c.image.large})}catch{fail+=Math.min(5,list.length-i)}
+   try{let d;for(let tries=0;;tries++){try{d=await gql(`query($i:[Int]){Page(perPage:5){media(id_in:$i){title{english romaji} characters(sort:[ROLE,RELEVANCE],perPage:15){nodes{id name{full} image{large} favourites}}}}}`,{i:list.slice(i,i+5).map(x=>x.aid)});break}catch(e){if(tries>=2)throw e;say(`AniList is busy, waiting a moment... ${i}/${list.length}`);await wait(30000)}}
+    for(const m of d.Page.media)for(const c of m.characters.nodes)add("c"+c.id,{t:c.name.full,img:c.image.large,src:m.title.english||m.title.romaji,fav:c.favourites||0,sx:1})}catch{fail+=Math.min(5,list.length-i)}
    await wait(800)}
  }else{const ty=kind.toUpperCase();for(const [i,a] of list.entries()){if(stopped)break;prog(`Looking up ${a.t}... ${i+1}/${list.length}`);
    try{for(const t of await themesFor(a.aid))if(t.type==ty){
@@ -357,23 +362,79 @@ $("auto").onclick=()=>{const n=B.tiers.length,L=visible().filter(x=>x.sc>0);
  for(const x of L)x.z=B.tiers[x.sc>=90?0:Math.min(n-1,Math.ceil((90-x.sc)/10))].id;
  draw();say(`Ranked ${L.length} anime by your scores.`)};
 $("undo").onclick=()=>{if(before?.b!=S.cur)return;const m=new Map(before.z);B.items.forEach(x=>{if(m.has(x.id))x.z=m.get(x.id)});$("undo").hidden=true;draw();say("Undone.")};
-/* versus */
-$("versus").onclick=()=>{const all=visible();if((S.cur=="op"||S.cur=="ed")&&all.length>=2&&B.tiers.length)return tourneySetup(all);if(all.length<2||!B.tiers.length){say("Versus needs at least 2 unranked items (matching your filters) and a tier.");return}
- const s=el("select");[8,16,32,64].filter(n=>n<all.length).concat(all.length<=128?[all.length]:[]).forEach(n=>s.add(new Option(n==all.length?`All ${n}`:`${n} random`,n)));
- const r=el("div","row");r.append(s,btn("Start",()=>versus(all,+s.value),"pri"));
- open_(el("h3",null,"⚔️ Versus"),el("p","mut","Pick the better of two until there's a full ranking, which then gets split across your tiers. 16 takes roughly 45 picks. Your filters decide who can appear."),r)};
-async function versus(all,n){const L=[...all];for(let i=L.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[L[i],L[j]]=[L[j],L[i]]}
- let picks=0,dead=false,pending=null;guard="versus";onClose=()=>{dead=true;pending&&pending(null)};
- const ask=(a,b)=>new Promise(res=>{pending=res;const d=el("div","duel");
-  for(const x of [a,b]){const w=el("div"),c=btn("",()=>{picks++;res(x)}),p=el("div","pic");if(x.img)p.style.backgroundImage=`url("${x.img}")`;c.append(p,el("b",null,x.t));w.append(c);
-   if(x.th&&x.th.video){const pb=btn("▶ Listen",()=>{d.querySelectorAll("video").forEach(q=>q.remove());const v=el("video");v.src=x.th.video;v.controls=true;v.autoplay=true;v.style.width="100%";w.append(v)});w.append(pb)}d.append(w)}
-  $("content").replaceChildren(el("h3",null,`Which is better?  (pick ${picks+1})`),d)});
+/* ---- versus for anime and characters: bracket, full ranking or quick Elo ---- */
+const subOf=x=>S.cur=="char"?[x.src,x.fav?"♥ "+(+x.fav).toLocaleString():""].filter(Boolean).join(" · "):[x.y,x.avg?"★ "+(x.avg/10).toFixed(1):"",x.sc?"your score "+x.sc/10:""].filter(Boolean).join(" · ");
+function faceOff(x,pick){const c=el("button","card");c.onclick=pick;const p=el("div","pic");if(x.img)p.style.backgroundImage=hd(x.img);c.append(p,el("b",null,x.t),el("small",null,subOf(x)));return c}
+let keyFn=null;const unkey=()=>{if(keyFn)document.removeEventListener("keydown",keyFn);keyFn=null};
+/* shows one matchup. Resolves with the winner, "equal", "back" or null (closed). Keys: left/right, E, Backspace */
+function vsAsk(a,b,o){let done;const p=new Promise(res=>{unkey();done=v=>{unkey();res(v)};
+  keyFn=e=>{if($("ask")||e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key.toLowerCase();
+   if(k=="arrowleft"||k=="a"||k=="1")done(a);else if(k=="arrowright"||k=="d"||k=="2")done(b);
+   else if((k=="e"||k=="arrowdown")&&o.equal)done("equal");else if((k=="backspace"||k=="z")&&o.back)done("back");else return;e.preventDefault()};
+  document.addEventListener("keydown",keyFn);
+  const d=el("div","vs"),pb=el("div","pbar"),bar=el("i"),r=el("div","row"),bk=btn("← Undo",()=>done("back"));bar.style.width=Math.min(100,o.done/Math.max(1,o.total)*100)+"%";pb.append(bar);
+  d.append(faceOff(a,()=>done(a)),el("div","or","VS"),faceOff(b,()=>done(b)));bk.disabled=!o.back;r.append(bk);if(o.equal)r.append(btn("🤝 Equal",()=>done("equal")));
+  r.append(el("small","keys","← → pick"+(o.equal?" · E equal":"")+" · Backspace undo"));
+  $("content").replaceChildren(el("h3",null,o.title),el("small","mut",o.sub||""),pb,d,r,...(o.extra?[o.extra]:[]))});
+ p.cancel=()=>done(null);return p}
+/* character details (source anime, favourites) for characters imported before those were saved */
+async function enrichChars(L){const need=L.filter(x=>/^c\d+$/.test(x.key||"")&&!x.sx);if(!need.length)return;
+ for(let i=0;i<need.length;i+=50){const c=need.slice(i,i+50);
+  try{const d=await Promise.race([gql(`query($i:[Int]){Page(perPage:50){characters(id_in:$i){id favourites media(perPage:1,sort:POPULARITY_DESC){nodes{title{english romaji}}}}}}`,{i:c.map(x=>+x.key.slice(1))}),new Promise((_,no)=>setTimeout(no,9000))]);
+   for(const ch of d.Page.characters){const x=c.find(y=>+y.key.slice(1)==ch.id);if(!x)continue;x.fav=ch.favourites||0;const m=ch.media?.nodes?.[0];if(m)x.src=m.title.english||m.title.romaji;x.sx=1}}catch{}}
+ persist()}
+/* how many go into each tier */
+function spread(n,T,dist){const w=Array.from({length:T},(_,j)=>dist=="bell"?Math.exp(-((j-(T-1)/2)**2)/(2*(T/3.2)**2)):1),s=w.reduce((a,b)=>a+b,0),raw=w.map(v=>v/s*n),c=raw.map(Math.floor);
+ let left=n-c.reduce((a,b)=>a+b,0);raw.map((v,i)=>[v-Math.floor(v),i]).sort((a,b)=>b[0]-a[0]).slice(0,left).forEach(([,i])=>c[i]++);return c}
+function showResult(R,dist,detail,label){unkey();onClose=null;guard=null;const w=el("div"),T=B.tiers.length,cnt=dist=="order"?null:spread(R.length,T,dist);
+ w.append(el("h3",null,"🏁 "+label),el("p","mut",`Your order of ${R.length}. Top 5:`));
+ R.slice(0,5).forEach((x,i)=>{const r=el("div","rec"),p=el("div"),t=el("div");if(x.img)p.style.backgroundImage=hd(x.img);
+  t.append(el("b",null,["🥇","🥈","🥉","4.","5."][i]+" "+x.t),el("br"),el("small",null,[subOf(x),detail(x)].filter(Boolean).join(" · ")));r.append(p,t);w.append(r)});
+ if(R.length>5)w.append(el("p","mut","Then: "+R.slice(5,15).map((x,i)=>`${i+6}. ${x.t}`).join(", ")+(R.length>15?`, and ${R.length-15} more`:"")));
+ if(cnt){const pv=el("div","row");B.tiers.forEach((t,i)=>{if(!cnt[i])return;const b=el("span","chip",`${t.n} · ${cnt[i]}`);b.style.background=t.c;b.style.color=ink(t.c);pv.append(b)});w.append(el("p","mut","This would place them like this:"),pv)}
+ const r=el("div","row");
+ r.append(btn(cnt?"Put into my tiers":"Reorder my tray",()=>{snapshot();B.items=B.items.filter(x=>!R.includes(x)).concat(R);
+   if(cnt){let k=0;cnt.forEach((c,i)=>{for(let j=0;j<c;j++)R[k++].z=B.tiers[i].id})}close_();draw();say(cnt?`Placed ${R.length}. Drag anything you disagree with.`:`Reordered ${R.length}.`,"Undo",()=>$("undo").click())},"pri"),btn("Discard",()=>{close_();say("Nothing changed.")}));
+ w.append(r);open_(w)}
+async function runRank(P,dist){const dec=[];let idx=0,dead=false,cur=null;guard="versus";onClose=()=>{dead=true;cur?.cancel();unkey()};
+ const est=Math.max(P.length-1,Math.round(P.length*Math.log2(P.length)-1.2*P.length+1));
+ const ask=async(a,b)=>{if(idx<dec.length)return dec[idx++];
+  cur=vsAsk(a,b,{title:"Which do you prefer?",sub:`Pick ${dec.length+1} of about ${est}`,done:dec.length,total:est,back:dec.length>0,equal:true});const w=await cur;
+  if(dead||w===null)throw"cancel";if(w=="back"){dec.pop();throw"back"}dec.push(w);idx++;return w};
  async function sort(a){if(a.length<2)return a;const m=a.length>>1,l=await sort(a.slice(0,m)),r=await sort(a.slice(m)),o=[];let i=0,j=0;
-  while(i<l.length&&j<r.length){const w=await ask(l[i],r[j]);if(dead)throw 0;o.push(w==l[i]?l[i++]:r[j++])}return o.concat(l.slice(i),r.slice(j))}
- let R;try{R=await sort(L.slice(0,n))}catch{say("Versus cancelled. Nothing changed.");return}
- onClose=null;close_();snapshot();B.items=B.items.filter(x=>!R.includes(x)).concat(R);
- R.forEach((x,i)=>x.z=B.tiers[Math.floor(i*B.tiers.length/R.length)].id);
- draw();say(`Ranked ${R.length} in ${picks} picks. Drag anything you disagree with.`)}
+  while(i<l.length&&j<r.length){const w=await ask(l[i],r[j]);o.push(w==r[j]?r[j++]:l[i++])}return o.concat(l.slice(i),r.slice(j))}
+ let R;for(;;){idx=0;try{R=await sort(P);break}catch(e){if(e=="back")continue;unkey();onClose=null;guard=null;say("Versus cancelled. Nothing changed.");return}}
+ showResult(R,dist,()=>"",`Full ranking done in ${dec.length} picks`)}
+async function runElo(P,f,dist){const rt=new Map(P.map(x=>[x,1500])),gm=new Map(P.map(x=>[x,0])),met=new Set(),hist=[],total=Math.max(P.length-1,Math.round(f*P.length));
+ let dead=false,cur=null,pair=null;guard="versus";onClose=()=>{dead=true;cur?.cancel();unkey()};
+ const key=(a,b)=>a.id<b.id?a.id+b.id:b.id+a.id;
+ const next=()=>{const mg=Math.min(...gm.values()),pool=P.filter(x=>gm.get(x)==mg),a=pool[Math.random()*pool.length|0];let best=null,bs=1e9;
+  for(const b of P){if(b==a)continue;const s=Math.abs(rt.get(a)-rt.get(b))+(met.has(key(a,b))?400:0)+gm.get(b)*8+Math.random()*40;if(s<bs){bs=s;best=b}}return Math.random()<.5?[a,best]:[best,a]};
+ while(hist.length<total){pair=pair||next();const [a,b]=pair,top=[...P].sort((x,y)=>rt.get(y)-rt.get(x)).slice(0,5);
+  cur=vsAsk(a,b,{title:"Which do you prefer?",sub:`Pick ${hist.length+1} of ${total}`,done:hist.length,total,back:hist.length>0,equal:true,extra:hist.length>=3?el("small","mut","Leading now: "+top.map((x,i)=>`${i+1}. ${x.t}`).join("  ·  ")):null});
+  const w=await cur;if(dead||w===null){unkey();onClose=null;guard=null;say("Versus cancelled. Nothing changed.");return}
+  if(w=="back"){const h=hist.pop();rt.set(h.a,h.ra);rt.set(h.b,h.rb);gm.set(h.a,gm.get(h.a)-1);gm.set(h.b,gm.get(h.b)-1);if(h.fresh)met.delete(h.k);pair=[h.a,h.b];continue}
+  const k=key(a,b),ra=rt.get(a),rb=rt.get(b),ea=1/(1+10**((rb-ra)/400)),sa=w=="equal"?.5:w==a?1:0;
+  hist.push({a,b,ra,rb,k,fresh:!met.has(k)});met.add(k);rt.set(a,ra+32*(sa-ea));rt.set(b,rb+32*((1-sa)-(1-ea)));gm.set(a,gm.get(a)+1);gm.set(b,gm.get(b)+1);pair=null}
+ showResult([...P].sort((x,y)=>rt.get(y)-rt.get(x)),dist,x=>"rating "+Math.round(rt.get(x)),`Quick Elo done in ${hist.length} picks`)}
+function versusSetup(all){let mode="bracket";const w=el("div"),ms=el("div","menu"),est=el("p","mut"),r=el("div","row");
+ const sel=(opts,val)=>{const s=el("select");opts.forEach(([v,t])=>s.add(new Option(t,v)));if(val!=null)s.value=val;return s},
+  sz=sel([8,16,32,64,128].filter(n=>n<all.length).concat(all.length<=256?[all.length]:[]).map(n=>[n,n==all.length?`All ${n}`:`${n} random`])),
+  fs=sel([[1,"Quick: about 1 pick per character"],[2,"Balanced: 2 picks per character"],[3,"Thorough: 3 picks per character"]],2),
+  ds=sel([["even","Spread evenly across my tiers"],["bell","Bell curve: few in the top tier, most in the middle"],["order","Only sort my tray, leave the tiers"]],"even"),
+  lab=(t,e)=>{const l=el("label","vsl");l.append(el("small","mut",t),e);return l};
+ const M=[["bracket","🏆 Bracket","Knockout. Fastest: one pick per character. How far each gets decides its tier."],["rank","⚖️ Full ranking","Most accurate. Sorts everyone into an exact order."],["elo","⚡ Quick Elo","Matches you with similar rivals, so every pick counts. You choose how many."]];
+ const upd=()=>{const n=+sz.value;fl.hidden=mode!="elo";dl.hidden=mode=="bracket";
+  est.textContent="About "+(mode=="bracket"?n-1:mode=="rank"?Math.max(n-1,Math.round(n*Math.log2(n)-1.2*n+1)):Math.max(n-1,Math.round(+fs.value*n)))+" picks. "+(S.cur=="char"?"Shown with their anime and how many fans they have. ":"")+"Keys: ← → pick, E equal, Backspace undo.";
+  [...ms.children].forEach((b,i)=>b.classList.toggle("on",M[i][0]==mode))};
+ const fl=lab("How many picks",fs),dl=lab("Result",ds);
+ M.forEach(([k,t,d])=>{const b=btn("",()=>{mode=k;upd()});b.append(el("b",null,t),el("small",null,d));ms.append(b)});
+ sz.value=all.length<=32?all.length:32;sz.onchange=fs.onchange=upd;
+ r.append(btn("Start",async()=>{const L=[...all];for(let i=L.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[L[i],L[j]]=[L[j],L[i]]}
+   const P=L.slice(0,+sz.value);if(S.cur=="char"){open_(el("p","mut","Loading character details..."));onClose=()=>{onClose=null};await enrichChars(P);if(!$("modal").classList.contains("on"))return;onClose=null}
+   mode=="bracket"?tourney(P,P.length):mode=="rank"?runRank(P,ds.value):runElo(P,+fs.value,ds.value)},"pri"));
+ w.append(el("h3",null,"⚔️ Versus"),el("p","mut","Pick the better of two. Your search and filters decide who can appear."),ms,lab("How many to rank",sz),fl,dl,est,r);upd();open_(w)}
+$("versus").onclick=()=>{const all=visible();if((S.cur=="op"||S.cur=="ed")&&all.length>=2&&B.tiers.length)return tourneySetup(all);if(all.length<2||!B.tiers.length){say("Versus needs at least 2 unranked items (matching your filters) and a tier.");return}versusSetup(all)};
 /* tournament bracket for openings and endings */
 function tourneySetup(all){const s=el("select");[4,8,16,32,64].filter(n=>n<all.length).concat(all.length<=128?[all.length]:[]).forEach(n=>s.add(new Option(n==all.length?`All ${n}`:`${n} random`,n)));
  const r=el("div","row");r.append(s,btn("Start",()=>tourney(all,+s.value),"pri"));
@@ -406,14 +467,15 @@ function bracketOf(P,picks){const n=P.length;let size=2;while(size<n)size*=2;con
   if(r==total-1)out.push([win[0],0])}
  return{rounds,out:out.reverse()}}
 async function tourney(all,n){const L=[...all];for(let i=L.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[L[i],L[j]]=[L[j],L[i]]}
- const P=L.slice(0,n),picks=[];let dead=false,pending=null;guard="tournament";onClose=()=>{dead=true;pending&&pending(null)};
- const ask=m=>new Promise(res=>{pending=res;warm(m.up);const d=el("div","duel match"),r=el("div","row"),back=btn("← Undo last pick",()=>res("back"));back.disabled=!picks.length;
+ const P=L.slice(0,n),picks=[];let dead=false,pending=null;guard="tournament";onClose=()=>{dead=true;pending&&pending(null);unkey()};
+ const askSong=m=>new Promise(res=>{pending=res;warm(m.up);const d=el("div","duel match"),r=el("div","row"),back=btn("← Undo last pick",()=>res("back"));back.disabled=!picks.length;
   d.append(contender(m.a,()=>res(m.a)),contender(m.b,()=>res(m.b)));r.append(back,el("small",null,`${picks.length} of ${n-1} matches done`));$("content").replaceChildren(el("h3",null,m.label),d,r)});
+ const ask=m=>{if(S.cur=="op"||S.cur=="ed")return askSong(m);const p=vsAsk(m.a,m.b,{title:m.label,sub:"The winner moves on, the loser is out.",done:picks.length,total:n-1,back:picks.length>0,equal:false});pending=p.cancel;return p};
  let T;for(;;){T=bracketOf(P,picks);if(!T.next)break;
   const w=await ask(T.next);if(dead){say("Tournament cancelled. Nothing changed.");return}
   w=="back"?picks.pop():picks.push(w)}
  onClose=null;guard=null;snapshot();const R=T.out.map(o=>o[0]);
- B.last={rounds:T.rounds.map(r=>({name:r.name,m:r.m.map(m=>m.map(x=>x?x.id:null))})),info:Object.fromEntries(P.map(x=>[x.id,[x.th?.song||x.t,x.th?x.th.anime+" · "+x.th.slug:""]]))};
+ B.last={rounds:T.rounds.map(r=>({name:r.name,m:r.m.map(m=>m.map(x=>x?x.id:null))})),info:Object.fromEntries(P.map(x=>[x.id,[x.th?.song||x.t,x.th?x.th.anime+" · "+x.th.slug:(x.src||"")]]))};
  B.items=B.items.filter(x=>!R.includes(x)).concat(R);
  for(const [x,k] of T.out)x.z=B.tiers[Math.min(B.tiers.length-1,Math.max(0,k-1))].id;
  draw();showBracket(true)}

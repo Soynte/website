@@ -46,7 +46,7 @@ textarea{border:1px solid var(--line);border-radius:12px;padding:8px}small,.mut{
 <div class="zone" id="pool"></div><p id="empty" class="mut" hidden>Nothing unranked here.</p>
 <div id="animeAdd">
 <div class="row"><input id="user" class="field grow" placeholder="AniList username"><button id="ani">Import from AniList</button><label class="btn">Import MyAnimeList .xml<input id="mal" type="file" accept=".xml" hidden></label></div></div>
-<div id="srcAdd" class="row" hidden><button id="pick" class="pri"></button><button id="popular"></button></div>
+<div id="srcAdd" class="row" hidden><button id="pick" class="pri"></button><button id="popular"></button><button id="group" hidden>🗂 Group by franchise</button><button id="ungroup" hidden>✕ Hide franchise headers</button></div>
 <div class="row"><textarea id="names" class="grow" rows="2" placeholder="Or type names, one per line"></textarea><button id="add">Add</button>
 <label class="btn">Add images<input id="imgs" type="file" accept="image/*" multiple hidden></label></div>
 </div>
@@ -70,6 +70,8 @@ details.more{margin-top:10px}details.more summary{cursor:pointer;color:var(--mut
 .en div:nth-child(2){min-width:0;flex:1;display:grid}.en b{font-size:12px;line-height:1.25;overflow-wrap:anywhere}.en small{font-size:10.5px}
 .en.w{border-color:#5fd38d;background:#5fd38d17}.en.w::after{content:"✓";color:#5fd38d;font-weight:700}
 .en.l{opacity:.5}.en.l b{text-decoration:line-through}.bye{text-align:center;font-size:11px;color:var(--mut)}#box img.out{max-width:100%;display:block;margin:auto}
+.it.fr1{box-shadow:0 3px 10px #0008,inset 0 -4px 0 hsl(var(--fh) 65% 55%)}.it span small{font-size:9px;opacity:.75}
+.fr{flex:0 0 100%;display:flex;align-items:center;gap:8px;margin:8px 0 0;font-size:13px}.fr:first-child{margin-top:0}.fr i{width:10px;height:10px;border-radius:50%;flex:none}.fr small{color:var(--mut)}.fr::after{content:"";flex:1;height:1px;background:#ffffff1a;order:5}
 .vs{display:grid;grid-template-columns:1fr 1fr;gap:14px;position:relative;margin:8px 0}.vs .card{display:flex;flex-direction:column;gap:6px;border-radius:16px;padding:10px;text-align:center;background:var(--panel);border:1px solid var(--line);cursor:pointer;transition:transform .12s,border-color .12s}
 .vs .card:hover,.vs .card:focus-visible{border-color:var(--acc);transform:translateY(-3px)}.vs .card:active{transform:scale(.98)}.vs .card .pic{aspect-ratio:2/3;max-height:52vh;width:100%;margin:0 auto;border-radius:10px;background:#2c3042 center/cover}.vs .card b{font-size:16px;line-height:1.25}.vs .card small{color:var(--mut)}
 .vs .or{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);width:40px;height:40px;border-radius:50%;background:var(--acc);color:#111;font-weight:800;font-size:13px;display:grid;place-items:center;z-index:2;pointer-events:none;box-shadow:0 2px 10px #0008}
@@ -113,7 +115,7 @@ $("modal").onclick=e=>{if(e.target==$("modal")&&downOn==e.target)leave()};
 document.addEventListener("keydown",e=>{if(e.key=="Escape"&&$("modal").classList.contains("on"))leave()});
 const TABS=[["CURRENT","Watching"],["COMPLETED","Completed"],["PLANNING","Planned"],["PAUSED","On hold"],["DROPPED","Dropped"]];
 const st=x=>x.s=="REPEATING"?"CURRENT":x.s;
-function matches(x){if(!(x.t||"").toLowerCase().includes($("q").value.trim().toLowerCase()))return false;
+function matches(x){if(!((x.t||"")+" "+(x.fr||x.src||"")).toLowerCase().includes($("q").value.trim().toLowerCase()))return false;
  if(S.cur!="anime")return true;
  if(sel.size&&!sel.has(st(x)))return false;
  if($("genre").value&&!(x.g||[]).includes($("genre").value))return false;
@@ -122,6 +124,7 @@ const visible=()=>B.items.filter(x=>x.z=="pool"&&matches(x));
 function fill(id,vals){const s=$(id),v=s.value;while(s.options.length>1)s.remove(1);vals.forEach(o=>s.add(new Option(o,o)));s.value=vals.map(String).includes(v)?v:""}
 function filter(){const P=B.items.filter(x=>x.z=="pool");let n=0;
  for(const e of $("pool").querySelectorAll(".it")){const x=B.items.find(y=>y.id==e.dataset.id);e.hidden=!matches(x);n+=!e.hidden}
+ let hh=null;for(const c of $("pool").children){if(c.classList.contains("fr")){hh=c;c.hidden=true}else if(hh&&c.classList.contains("it")&&!c.hidden)hh.hidden=false}
  $("empty").hidden=n>0;const T=$("tabs");T.replaceChildren(btn("All "+P.length,()=>{sel.clear();filter()},sel.size?"":"on"));
  for(const [id,name] of TABS)T.append(btn(name+" "+P.filter(x=>st(x)==id).length,()=>{sel.has(id)?sel.delete(id):sel.add(id);filter()},sel.has(id)?"on":""))}
 function draw(){B=S.boards[S.cur];const an=S.cur=="anime";
@@ -129,6 +132,7 @@ function draw(){B=S.boards[S.cur];const an=S.cur=="anime";
  $("versus").textContent=S.cur=="op"||S.cur=="ed"?"🏆 Tournament":"⚔️ Versus";
  $("statusBox").hidden=$("animeAdd").hidden=!an;$("srcAdd").hidden=an;$("next").hidden=$("auto").hidden=!an;
  $("pick").textContent={op:"🎵 Get openings from my anime",ed:"🎵 Get endings from my anime",char:"👤 Get characters from my anime"}[S.cur]||"";
+ $("group").hidden=S.cur!="char";$("ungroup").hidden=S.cur!="char"||!B.grp;$("group").textContent=B.grp?"🗂 Sort by franchise again":"🗂 Group by franchise";
  $("findAll").hidden=!POP[S.cur];$("lastBracket").hidden=!B.last;
  $("popular").hidden=!POP[S.cur];$("popular").textContent=S.cur=="ed"?"⭐ Add 11 popular endings":"⭐ Add 11 popular openings";
  if(an){fill("genre",[...new Set(B.items.flatMap(x=>x.g||[]))].sort());const ys=[...new Set(B.items.map(x=>x.y).filter(Boolean))].sort((a,b)=>b-a);fill("from",ys);fill("to",ys)}
@@ -140,8 +144,11 @@ function draw(){B=S.boards[S.cur];const an=S.cur=="anime";
   l.append(n,d);const z=el("div","zone");z.dataset.z=t.id;r.append(l,z);T.append(r)});
  $("pool").replaceChildren();$("pool").dataset.z="pool";
  const Z=new Map([...document.querySelectorAll(".zone")].map(z=>[z.dataset.z,z]));
- for(const x of B.items){const e=el("div","it"+(x.img?" img":"")+(x.th?" song":""));e.dataset.id=x.id;e.title=x.t||"";if(x.img)e.style.backgroundImage=hd(x.img);
-  if(x.t)e.append(el("span",null,x.t));
+ const fc=new Map();if(B.grp)for(const x of B.items)if(x.z=="pool"){const f=x.fr||"Unknown franchise";fc.set(f,(fc.get(f)||0)+1)}let lastF=null;
+ for(const x of B.items){const e=el("div","it"+(x.img?" img":"")+(x.th?" song":""));e.dataset.id=x.id;e.title=(x.t||"")+(x.fr?" · "+x.fr:"");if(x.img)e.style.backgroundImage=hd(x.img);
+  if(S.cur=="char"&&x.fr){e.classList.add("fr1");e.style.setProperty("--fh",fHue(x.fr))}
+  if(B.grp&&x.z=="pool"){const f=x.fr||"Unknown franchise";if(f!=lastF){const h=el("div","fr"),d=el("i");d.style.background=x.fr?`hsl(${fHue(f)} 65% 55%)`:"#888";h.append(d,el("b",null,f),el("small",null,fc.get(f)+(fc.get(f)==1?" character":" characters")));$("pool").append(h);lastF=f}}
+  if(x.t){const sp=el("span",null,x.t);if(S.cur=="char"&&x.fr)sp.append(el("br"),el("small",null,x.fr));e.append(sp)}
   const k=el("i","x","×");k.onpointerdown=v=>v.stopPropagation();k.onclick=()=>{const b=B,i=b.items.indexOf(x);b.items.splice(i,1);draw();say(`Removed ${x.t||"card"}.`,"Undo",()=>{b.items.splice(i,0,x);draw();say("")})};e.append(k);
   if(x.th){const p=el("i","p","▶");p.onpointerdown=v=>v.stopPropagation();p.onclick=()=>play(x);e.append(p)}
   e.onpointerdown=v=>drag(v,e,x);
@@ -362,6 +369,23 @@ $("auto").onclick=()=>{const n=B.tiers.length,L=visible().filter(x=>x.sc>0);
  for(const x of L)x.z=B.tiers[x.sc>=90?0:Math.min(n-1,Math.ceil((90-x.sc)/10))].id;
  draw();say(`Ranked ${L.length} anime by your scores.`)};
 $("undo").onclick=()=>{if(before?.b!=S.cur)return;const m=new Map(before.z);B.items.forEach(x=>{if(m.has(x.id))x.z=m.get(x.id)});$("undo").hidden=true;draw();say("Undone.")};
+/* franchises: group characters whose anime are seasons or parts of the same series */
+const fHue=f=>[...f].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7)%360;
+const SEASON=/\b(?:\d+(?:st|nd|rd|th)|first|second|third|fourth|final) season\b|\bseason \d+\b|\bpart \d+\b|\bcour \d+\b|\b(?:the )?final (?:chapters|season)\b/gi;
+const fKey=t=>t.replace(SEASON," ").toLowerCase().replace(/[^a-z0-9\u3040-\u30ff\u4e00-\u9fff]+/g," ").trim();
+const fShow=t=>t.replace(SEASON," ").replace(/\s{2,}/g," ").replace(/[\s:\-–]+$/,"").trim()||t;
+function franchises(L){const have=L.filter(x=>x.src),keys=[...new Set(have.map(x=>x.src))].map(t=>({t,k:fKey(t)})).sort((a,b)=>a.k.length-b.k.length||a.t.length-b.t.length),roots=[],of=new Map();
+ for(const o of keys){const r=roots.find(r=>r.k.length>=4&&(o.k==r.k||o.k.startsWith(r.k+" ")));if(r)of.set(o.t,r.t);else{roots.push(o);of.set(o.t,o.t)}}
+ for(const x of have)x.fr=fShow(of.get(x.src))}
+$("group").onclick=async()=>{const L=B.items;if(!L.length){say("Add some characters first.");return}
+ const todo=L.filter(x=>/^c\d+$/.test(x.key||"")&&!x.sx);if(todo.length){say(`Looking up the anime for ${todo.length} characters...`);await enrichChars(todo)}
+ if(S.cur!="char")return;
+ franchises(L);const old=[...L],miss=L.filter(x=>!x.fr).length;
+ if(miss==L.length){say("Couldn't look up their anime right now. Try again in a minute.");return}
+ B.items=L.map((x,i)=>[x,i]).sort((a,b)=>{const p=a[0].fr,q=b[0].fr;if(p&&q)return p.localeCompare(q)||a[1]-b[1];if(p)return -1;if(q)return 1;return a[1]-b[1]}).map(a=>a[0]);B.grp=1;
+ const n=new Set(B.items.map(x=>x.fr).filter(Boolean)).size;draw();
+ say(`Grouped ${L.length-miss} characters into ${n} franchises${miss?`. ${miss} have no known anime and are listed last.`:"."}`,"Undo",()=>{B.items=old;draw();say("Order restored.")})};
+$("ungroup").onclick=()=>{B.grp=0;draw();say("Headers hidden. The order stays as it is.")};
 /* ---- versus for anime and characters: bracket, full ranking or quick Elo ---- */
 const subOf=x=>S.cur=="char"?[x.src,x.fav?"♥ "+(+x.fav).toLocaleString():""].filter(Boolean).join(" · "):[x.y,x.avg?"★ "+(x.avg/10).toFixed(1):"",x.sc?"your score "+x.sc/10:""].filter(Boolean).join(" · ");
 function faceOff(x,pick){const c=el("button","card");c.onclick=pick;const p=el("div","pic");if(x.img)p.style.backgroundImage=hd(x.img);c.append(p,el("b",null,x.t),el("small",null,subOf(x)));return c}

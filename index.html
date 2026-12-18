@@ -243,7 +243,7 @@ async function themesFor(aid){let r=null;
 /* YouTube search for a song that has no link yet (needs the free API key) */
 const ytQ=t=>[t.anime,t.slug.replace("OP","opening ").replace("ED","ending "),t.song].join(" ");
 const PEND=new WeakMap();
-const BADT=/lyric|cover|react|amv|shorts?\b|#short|full ver|full size|full song|piano|remix|instrumental|karaoke|8d|slowed|nightcore|tiktok|ost\b|mashup|live\b|guitar|drum|violin|dance|parody|gameplay|trailer|teaser|ending|\bed\s?\d|sub(?:s|bed)?\b|ai |русск|reverse|speed|extended|loop|1 hour/i;
+const BADT=/lyric|\bcover\b|\breact|\bamv\b|\bshorts?\b|#short|full ver|full size|full song|piano|remix|instrumental|karaoke|\b8d\b|slowed|nightcore|tiktok|\bost\b|mashup|\blive\b|guitar|\bdrums?\b|violin|dance cover|parody|gameplay|trailer|teaser|\bsub(?:s|bed)?\b|\bai\b|русск|reverse|sped up|speed up|extended|\bloop\b|1 hour/i;
 const OFFC=/crunchyroll|aniplex|toho|muse|funimation|viz|netflix|kadokawa|pony canyon|lantis|sony|toei|pierrot|mappa|studio|bandai|warner|disney|gkids|anime limited|anime network|official|animelab|tv ?tokyo|nippon|avex|king records|universal|victor|columbia|nbc|shueisha|square enix|kodansha|ufotable|wit|bones|madhouse|cloverworks/i;
 const secs=d=>{const m=(d||"").match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/)||[];return (+m[1]||0)*3600+(+m[2]||0)*60+(+m[3]||0)};
 /* picks the real opening/ending: 1:00-2:30 long, embeddable, not lyrics/covers/shorts, official or creditless uploads first */
@@ -256,8 +256,9 @@ async function piped(q){const get=async h=>{const c=new AbortController(),tm=set
  try{return await Promise.any(PIPED.map(get))}catch{return null}}
 const embOk=async id=>{try{const r=await fetch("https://www.youtube.com/oembed?format=json&url="+encodeURIComponent("https://www.youtube.com/watch?v="+id));return r.ok||r.status>=500}catch{return true}};
 /* ranks candidates {id,title,ch,ver,d,desc,short}: real opening/ending only, best first */
-function rank(c,t,skip){const ty=t.slug.startsWith("ED")?"ending":"opening",A=norm(t.anime.split(/[:\-–]|season|part|arc/i)[0]).slice(0,14),S=norm(t.song),out=[];
- for(const v of c){if(!v.id||v.id==skip||v.short||v.d<60||v.d>150||BADT.test(v.title))continue;
+const shortName=a=>a.split(/\s[-–:]|:\s|\s(?:season|part|arc|cour)\b/i)[0].trim()||a;
+function rank(c,t,skip){const ed=t.slug.startsWith("ED"),ty=ed?"ending":"opening",A=norm(shortName(t.anime)).slice(0,14),S=norm(t.song),out=[],WRONG=ed?/opening|\bop\s?\d/i:/ending|\bed\s?\d/i;
+ for(const v of c){if(!v.id||v.id==skip||v.short||v.d<60||v.d>150||BADT.test(v.title)||WRONG.test(v.title))continue;
   const n=norm(v.title),nd=norm(v.title+" "+(v.desc||"").slice(0,600));if(S&&!n.includes(S))continue;if(A&&!nd.includes(A))continue;
   let sc=0;if(OFFC.test(v.ch||""))sc+=3;else if(v.ver)sc+=1;if(/creditless|non.?credit|\bncop\b|\bnced\b|clean/i.test(v.title))sc+=2;
   if(new RegExp(ty=="ending"?"ending|\\bed\\b":"opening|\\bop\\b","i").test(v.title))sc+=2;if(S&&n.includes(S))sc+=2;if(A&&n.includes(A))sc+=2;sc-=Math.abs(v.d-90)/60;
@@ -265,9 +266,9 @@ function rank(c,t,skip){const ty=t.slug.startsWith("ED")?"ending":"opening",A=no
  return out.sort((a,b)=>b[0]-a[0]).map(o=>o[1])}
 const save=(t,id)=>{t.yt=id;t.v=3;persist();return""};
 function ytFind(x,skip){const t=x.th;if(t.yt&&!skip)return Promise.resolve("");
- if(PEND.has(t))return PEND.get(t);const ty=t.slug.startsWith("ED")?"ending":"opening",base=`${t.anime} ${t.slug.replace(/^(OP|ED)/,ty+" ")} ${t.song}`;
+ if(PEND.has(t))return PEND.get(t);const ty=t.slug.startsWith("ED")?"ending":"opening",sw=t.slug.replace(/^(OP|ED)/,ty+" "),base=`${t.anime} ${sw} ${t.song}`,sb=`${shortName(t.anime)} ${sw} ${t.song}`;
  const pr=(async()=>{try{let down=false;
-  for(const q of [base+" creditless",base]){const it=await piped(q);if(!it){down=true;break}
+  for(const q of [...new Set([sb+" creditless",base+" creditless",sb])]){const it=await piped(q);if(!it){down=true;break}
    const c=it.map(v=>({id:(String(v.url||"").match(/[?&]v=([\w-]{11})/)||[])[1],title:v.title||"",ch:v.uploaderName||"",ver:v.uploaderVerified,d:v.duration,desc:v.shortDescription||"",short:v.isShort}));
    for(const id of rank(c,t,skip).slice(0,4))if(await embOk(id))return save(t,id)}
   if(!key())return down?"down":"none";

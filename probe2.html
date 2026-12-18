@@ -4,7 +4,7 @@ const f=document.getElementById("f");
 f.onload=async()=>{o.textContent="";const w=f.contentWindow;
 const cases=[["Jujutsu Kaisen","ED1","LOST IN PARADISE","Jujutsu Kaisen ending 1 LOST IN PARADISE creditless"],["Re:ZERO -Starting Life in Another World- Season 2 Part 2","OP1","Long shot","Re:ZERO opening 1 Long shot creditless"],["Chainsaw Man","ED1","CHAINSAW BLOOD","Chainsaw Man ending 1 CHAINSAW BLOOD creditless"]];
 for(const [a,s,so,q] of cases){const it=await w.piped(q);log("## "+q+" -> "+(it?it.length+" items":"DOWN"));
- const t={anime:a,slug:s,song:so};const S=w.norm(so),A=w.norm(w.shortName(a)).slice(0,14);
- for(const v of (it||[]).slice(0,8)){const n=w.norm(v.title);log(`  ${v.duration}s | ${v.uploaderName} | ${v.title} | song:${n.includes(S)} anime:${n.includes(A)||w.norm(v.title+" "+(v.shortDescription||"")).includes(A)} bad:${w.BADT.test(v.title)} short:${v.isShort}`)}}
+ const t={anime:a,slug:s,song:so};const S=w.eval("norm")(so),A=w.eval("norm")(w.eval("shortName")(a)).slice(0,14);
+ for(const v of (it||[]).slice(0,8)){const n=w.eval("norm")(v.title);log(`  ${v.duration}s | ${v.uploaderName} | ${v.title} | song:${n.includes(S)} anime:${n.includes(A)||w.eval("norm")(v.title+" "+(v.shortDescription||"")).includes(A)} bad:${w.eval("BADT").test(v.title)} short:${v.isShort}`)}}
 log("DONE")};
 </script>

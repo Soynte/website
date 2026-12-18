@@ -72,7 +72,7 @@ details.more{margin-top:10px}details.more summary{cursor:pointer;color:var(--mut
 .en.l{opacity:.5}.en.l b{text-decoration:line-through}.bye{text-align:center;font-size:11px;color:var(--mut)}#box img.out{max-width:100%;display:block;margin:auto}
 .duel{display:grid;grid-template-columns:1fr 1fr;gap:12px}.duel button{border-radius:16px;padding:10px}.duel .pic{aspect-ratio:2/3;max-height:48vh;margin:0 auto 8px;border-radius:10px;background:#2c3042 center/cover}
 .duel>div{display:flex;flex-direction:column;gap:6px}
-.list label{display:flex;gap:10px;align-items:center;padding:6px;border-radius:8px}.list label:hover{background:#ffffff0a}
+.list label{display:flex;gap:10px;align-items:center;padding:6px;border-radius:8px}.list label:hover{background:#ffffff0a}.list label.sel{background:#ff5d731f;box-shadow:inset 3px 0 var(--acc)}.list .tag{margin-left:auto;color:#7bd88f;white-space:nowrap}
 .rec{display:flex;gap:12px;align-items:center;margin:10px 0}.rec div:first-child{width:56px;height:80px;flex:none;border-radius:8px;background:#2c3042 center/cover}
 .scr{aspect-ratio:16/9;display:grid;border-radius:10px;overflow:hidden;background:#000}.scr>*{grid-area:1/1;width:100%;height:100%;border:0;min-width:0;min-height:0}.scr .poster{position:relative;z-index:1}.med>*{width:100%;height:100%;border:0}.med video{object-fit:contain}.scr a{display:grid;place-items:center;text-align:center;text-decoration:none}
 .duel .scr .poster{border-radius:10px;background:#2c3042 center/cover;color:#fff;text-shadow:0 1px 6px #000;font-weight:600}
@@ -192,13 +192,14 @@ $("mal").onchange=async v=>{const f=v.target.files[0];if(!f)return;const d=new D
 $("pick").onclick=()=>{if(busy)return;const src=S.boards.anime.items.filter(x=>x.aid);
  if(!src.length){say("Import your list on the Anime tab first (if you imported before today, import it again).");return}
  const h=el("h3",null,"Which anime?"),note=el("p","mut","Pick some, or get all of them at once. Big lists take about a minute per 70 anime, so keep this tab open."),bar=el("div","row tabs"),L=el("div","list"),on=new Set();
- const rows=src.map(x=>{const l=el("label"),c=el("input");c.type="checkbox";c.onchange=()=>{c.checked?on.add(x):on.delete(x);upd()};l.append(c,el("span",null,x.t));L.append(l);return{x,l,c}});
+ const done=new Set(B.items.map(i=>String(i.key||"").split("-")[0]).filter(Boolean)),
+ rows=src.map(x=>{const l=el("label"),c=el("input");c.type="checkbox";c.onchange=()=>{c.checked?on.add(x):on.delete(x);l.classList.toggle("sel",c.checked);upd()};l.append(c,el("span",null,x.t));if(done.has(String(x.aid)))l.append(el("small","tag","✓ already added"));L.append(l);return{x,l,c}});
  const go=btn("",()=>{const c=[...on];close_();load(S.cur,c)},"pri");
  function upd(){go.textContent=`Get selected (${on.size})`;go.disabled=!on.size}
  const picked=new Set(),sq=el("input","field grow");sq.type="search";sq.placeholder="Search your anime";
  const vis=()=>{const q=sq.value.trim().toLowerCase();for(const r of rows)r.l.hidden=!!(picked.size&&!picked.has(st(r.x)))||!r.x.t.toLowerCase().includes(q);count()};sq.oninput=vis;
  for(const [id,name] of TABS){const b=btn(name,()=>{picked.has(id)?picked.delete(id):picked.add(id);b.classList.toggle("on");vis()});bar.append(b)}
- bar.append(btn("Select shown",()=>{for(const r of rows)if(!r.l.hidden){r.c.checked=true;on.add(r.x)}upd()}));
+ bar.append(btn("Select shown",()=>{for(const r of rows)if(!r.l.hidden){r.c.checked=true;r.l.classList.add("sel");on.add(r.x)}upd()}));
  let count;upd();const every=btn("",()=>{const c=rows.filter(r=>!r.l.hidden).map(r=>r.x);if(!c.length)return;close_();load(S.cur,c)},"pri");
  count=()=>every.textContent=`⚡ Get all ${rows.filter(r=>!r.l.hidden).length}`;count();
  const foot=el("div","row");foot.append(every,go);open_(h,note,sq,bar,foot,L);sq.focus()};

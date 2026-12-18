@@ -2,9 +2,9 @@
 const o=document.getElementById("o"),log=s=>o.textContent+="\n"+s;
 const f=document.getElementById("f");
 f.onload=async()=>{o.textContent="";const w=f.contentWindow;
-const cases=[["Re:ZERO -Starting Life in Another World- Season 2 Part 2","OP1","Long shot"],["Jujutsu Kaisen","ED1","LOST IN PARADISE"],["Demon Slayer: Kimetsu no Yaiba Hashira Training Arc","OP1","Mugen"],["Frieren: Beyond Journey's End","ED1","Anytime Anywhere"],["Fullmetal Alchemist: Brotherhood","OP1","again"],["Oshi no Ko","OP1","Idol"],["Chainsaw Man","ED1","CHAINSAW BLOOD"],["Black Clover","OP6","Rakugaki Page"]];
-for(const [a,s,so] of cases){const x={th:{anime:a,slug:s,song:so}};const c=await w.ytFind(x);let title="";
- if(x.th.yt){try{const r=await fetch("https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v="+x.th.yt);const j=await r.json();title=j.title+" | "+j.author_name}catch(e){title="(oembed failed)"}}
- log(`${a} ${s} "${so}" -> code="${c}" id=${x.th.yt||"-"} ${title}`)}
+const cases=[["Jujutsu Kaisen","ED1","LOST IN PARADISE","Jujutsu Kaisen ending 1 LOST IN PARADISE creditless"],["Re:ZERO -Starting Life in Another World- Season 2 Part 2","OP1","Long shot","Re:ZERO opening 1 Long shot creditless"],["Chainsaw Man","ED1","CHAINSAW BLOOD","Chainsaw Man ending 1 CHAINSAW BLOOD creditless"]];
+for(const [a,s,so,q] of cases){const it=await w.piped(q);log("## "+q+" -> "+(it?it.length+" items":"DOWN"));
+ const t={anime:a,slug:s,song:so};const S=w.norm(so),A=w.norm(w.shortName(a)).slice(0,14);
+ for(const v of (it||[]).slice(0,8)){const n=w.norm(v.title);log(`  ${v.duration}s | ${v.uploaderName} | ${v.title} | song:${n.includes(S)} anime:${n.includes(A)||w.norm(v.title+" "+(v.shortDescription||"")).includes(A)} bad:${w.BADT.test(v.title)} short:${v.isShort}`)}}
 log("DONE")};
 </script>

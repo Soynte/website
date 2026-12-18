@@ -1,10 +1,9 @@
 <!DOCTYPE html><meta charset="utf-8"><pre id="o">running…</pre><iframe id="f" src="index.html" style="width:1px;height:1px;border:0"></iframe><script>
 const o=document.getElementById("o"),log=s=>o.textContent+="\n"+s;
 const f=document.getElementById("f");
-f.onload=async()=>{o.textContent="";const w=f.contentWindow;
+f.onload=async()=>{try{o.textContent="";const w=f.contentWindow;
 const cases=[["Jujutsu Kaisen","ED1","LOST IN PARADISE","Jujutsu Kaisen ending 1 LOST IN PARADISE creditless"],["Re:ZERO -Starting Life in Another World- Season 2 Part 2","OP1","Long shot","Re:ZERO opening 1 Long shot creditless"],["Chainsaw Man","ED1","CHAINSAW BLOOD","Chainsaw Man ending 1 CHAINSAW BLOOD creditless"]];
 for(const [a,s,so,q] of cases){const it=await w.piped(q);log("## "+q+" -> "+(it?it.length+" items":"DOWN"));
- const t={anime:a,slug:s,song:so};const S=w.eval("norm")(so),A=w.eval("norm")(w.eval("shortName")(a)).slice(0,14);
- for(const v of (it||[]).slice(0,8)){const n=w.eval("norm")(v.title);log(`  ${v.duration}s | ${v.uploaderName} | ${v.title} | song:${n.includes(S)} anime:${n.includes(A)||w.eval("norm")(v.title+" "+(v.shortDescription||"")).includes(A)} bad:${w.eval("BADT").test(v.title)} short:${v.isShort}`)}}
-log("DONE")};
+ for(const v of (it||[]).slice(0,10))log(`  ${v.duration}s | ${v.uploaderName} | ${v.title} | short:${v.isShort}`)}
+}catch(e){log("ERR "+e.message)}log("DONE")};
 </script>

@@ -258,18 +258,24 @@ async function piped(q){const get=async h=>{const c=new AbortController(),tm=set
  try{return await Promise.any(PIPED.map(get))}catch{return null}}
 const embOk=async id=>{try{const r=await fetch("https://www.youtube.com/oembed?format=json&url="+encodeURIComponent("https://www.youtube.com/watch?v="+id));return r.ok||r.status>=500}catch{return true}};
 /* ranks candidates {id,title,ch,ver,d,desc,short}: real opening/ending only, best first */
+const lev=(a,b)=>{const m=a.length,n=b.length;if(Math.abs(m-n)>2)return 9;let p=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]==b[j-1]?0:1));p=c}return p[n]};
+const words=s=>(s||"").toLowerCase().match(/[\p{L}\p{N}]+/gu)||[];
+/* every word of the song is in the title, allowing a small spelling difference (San/Sun, Kyojin/Kyojinn) */
+const songIn=(song,title)=>{const W=words(song),T=words(title);return W.length>0&&W.every(w=>T.some(u=>u==w||(w.length>=3&&u[0]==w[0]&&lev(w,u)<=(w.length>=7?2:1))))};
 const shortName=a=>a.split(/\s[-–:]|:\s|\s(?:season|part|arc|cour)\b/i)[0].trim()||a;
-function rank(c,t,skip){const ed=t.slug.startsWith("ED"),ty=ed?"ending":"opening",A=norm(shortName(t.anime)).slice(0,14),S=norm(t.song),out=[],WRONG=ed?/opening|\bop\s?\d/i:/ending|\bed\s?\d/i;
+function rank(c,t,skip){const ed=t.slug.startsWith("ED"),ty=ed?"ending":"opening",A=norm(shortName(t.anime)).slice(0,10),S=norm(t.song),out=[],WRONG=ed?/opening|\bop\s?\d/i:/ending|\bed\s?\d/i;
  for(const v of c){if(!v.id||v.id==skip||v.short||v.d<60||v.d>150||BADT.test(v.title)||WRONG.test(v.title))continue;
-  const n=norm(v.title),nd=norm(v.title+" "+(v.desc||"").slice(0,600));if(S&&!n.includes(S))continue;if(A&&!nd.includes(A))continue;
-  const off=OFFC.test(v.ch||""),cl=CLEAN.test(v.title);if(!off&&!cl)continue;
+  const n=norm(v.title),nd=norm(v.title+" "+(v.desc||"").slice(0,600)),off=OFFC.test(v.ch||""),cl=CLEAN.test(v.title);if(!off&&!cl)continue;
+  const sOK=!S||n.includes(S)||songIn(t.song,v.title);if(!sOK)continue;
+  /* an official channel may title it with just the song (e.g. "Sun Sun Days -TV version-"); long song names are unique enough */
+  if(A&&!nd.includes(A)&&!(off&&S.length>=8))continue;
   let sc=0;if(off)sc+=3;if(cl)sc+=2;
-  if(new RegExp(ty=="ending"?"ending|\\bed\\b":"opening|\\bop\\b","i").test(v.title))sc+=2;if(S&&n.includes(S))sc+=2;if(A&&n.includes(A))sc+=2;sc-=Math.abs(v.d-90)/60;
+  if(new RegExp(ed?"ending|\\bed\\b":"opening|\\bop\\b","i").test(v.title))sc+=2;if(S)sc+=n.includes(S)?2:1;if(A&&n.includes(A))sc+=2;sc-=Math.abs(v.d-90)/60;
   if(sc>=3)out.push([sc,v.id])}
  return out.sort((a,b)=>b[0]-a[0])}
 const save=(t,id)=>{t.yt=id;t.v=4;persist();return""};
 function ytFind(x,skip){const t=x.th;if(t.yt&&!skip)return Promise.resolve("");
- if(PEND.has(t))return PEND.get(t);const ty=t.slug.startsWith("ED")?"ending":"opening",sw=t.slug.replace(/^(OP|ED)/,ty+" "),base=`${t.anime} ${sw} ${t.song}`,sb=`${shortName(t.anime)} ${sw} ${t.song}`;
+ if(PEND.has(t))return PEND.get(t);const ty=t.slug.startsWith("ED")?"ending":"opening",sw=t.slug.replace(/^(?:OP|ED)(\d*).*$/,(m,n)=>ty+(n?" "+n:"")),base=`${t.anime} ${sw} ${t.song}`,sb=`${shortName(t.anime)} ${sw} ${t.song}`;
  const pr=(async()=>{let down=false;try{
   const all=new Map();
   for(const q of [...new Set([sb+" creditless",`${shortName(t.anime)} ${ty} ${t.song}`,base])]){const it=await piped(q);if(!it){down=true;break}

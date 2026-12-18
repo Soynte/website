@@ -2,8 +2,10 @@
 const o=document.getElementById("o"),log=s=>o.textContent+="\n"+s;
 const f=document.getElementById("f");
 f.onload=async()=>{try{o.textContent="";const w=f.contentWindow;
-for(const q of ["My Dress-Up Darling opening 1 San San Days creditless","Demon Slayer opening 1 Mugen creditless","Attack on Titan Final opening 1 Saigo no Kyojin creditless","Your Name opening 1 Yume Tourou creditless"]){const it=await w.piped(q);log("## "+q+" -> "+(it?it.length:"DOWN"));
- for(const v of (it||[]).slice(0,9))log(`  ${v.duration}s | ${v.uploaderName} | ${v.title}`)}
+const cases=[["Your Name.","OP1","Yume Tourou"],["My Dress-Up Darling","OP1","San San Days"],["Attack on Titan Final Season THE FINAL CHAPTERS Special 2","OP1-TV","Saigo no Kyojin"],["Demon Slayer: Kimetsu no Yaiba Hashira Training Arc","OP1","Mugen"],["Black Clover","OP6","Rakugaki Page"],["Jujutsu Kaisen","ED1","LOST IN PARADISE"],["Re:ZERO -Starting Life in Another World- Season 2 Part 2","OP1","Long shot"],["Tokyo Ghoul","OP1","unravel"],["One Punch Man","OP1","THE HERO !! ~Ikari no Ken ni Hi wo Tsukero~"],["Bocchi the Rock!","OP1","Seishun Complex"]];
+for(const [a,s,so] of cases){const x={th:{anime:a,slug:s,song:so}};const c=await w.ytFind(x);let title="";
+ if(x.th.yt){try{const r=await fetch("https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v="+x.th.yt);const j=await r.json();title=j.title+" | "+j.author_name}catch(e){title="(oembed failed)"}}
+ log(`${a} ${s} "${so}" -> ${c||"OK"} ${title}`)}
 }catch(e){log("ERR "+e.message)}log("DONE")};
 f.src="index.html?cb="+Date.now();
 </script>

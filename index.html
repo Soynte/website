@@ -15,7 +15,7 @@ button.on,.pri{background:var(--acc)!important;border-color:var(--acc)!important
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body>
 <style>header,main{max-width:1050px;margin:auto;padding:8px 16px}header{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding-top:16px}h1{margin:0;font-size:26px}h1 b{color:var(--acc)}header .sp{flex:1}</style>
-<header><h1>Shelf<b>rank</b></h1><span class="sp"></span><button id="versus">⚔️ Versus</button><button id="lastBracket" hidden>📊 Last bracket</button><button id="findAll" hidden>🔎 Find all YouTube links</button><button id="auto">✨ Autorank</button><button id="next">🍿 Watch next</button><button id="undo" hidden>Undo</button><button id="addTier">+ Tier</button><button id="reset">Reset</button><button id="save" class="pri">Save image</button></header>
+<header><h1>Shelf<b>rank</b></h1><span class="sp"></span><button id="versus">⚔️ Versus</button><button id="lastBracket" hidden>📊 Last bracket</button><button id="findAll" hidden>🔎 Find all YouTube links</button><button id="auto">✨ Autorank</button><button id="next">🍿 Watch next</button><button id="undo" hidden>Undo</button><button id="addTier">+ Tier</button><button id="reset">Reset</button><button id="more">📤 Share &amp; backup</button><button id="save" class="pri">Save image</button></header>
 <main>
 <style>#title{width:100%;background:none;border:0;font-size:20px;font-weight:600;padding:6px 0;outline:none}
 .tier{display:flex;background:var(--panel);border:1px solid #ffffff0d;border-radius:14px;margin-bottom:8px;overflow:hidden;min-height:120px}
@@ -77,6 +77,10 @@ details.more{margin-top:10px}details.more summary{cursor:pointer;color:var(--mut
 .scr{aspect-ratio:16/9;display:grid;border-radius:10px;overflow:hidden;background:#000}.scr>*{grid-area:1/1;width:100%;height:100%;border:0;min-width:0;min-height:0}.scr .poster{position:relative;z-index:1}.med>*{width:100%;height:100%;border:0}.med video{object-fit:contain}.scr a{display:grid;place-items:center;text-align:center;text-decoration:none}
 .duel .scr .poster{border-radius:10px;background:#2c3042 center/cover;color:#fff;text-shadow:0 1px 6px #000;font-weight:600}
 #box:has(.match){width:min(1150px,100%)}.match small{color:var(--mut)}@media(max-width:640px){.duel.match{grid-template-columns:1fr}}
+.menu{display:grid;gap:8px}.menu button,.menu .btn{display:block;text-align:left;border-radius:14px;cursor:pointer}.menu small{display:block;margin-top:2px}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}.stat{background:var(--bg);border-radius:12px;padding:8px 14px;min-width:96px}.stat b{display:block;font-size:22px}
+.bar{display:grid;grid-template-columns:110px 1fr auto;gap:8px;align-items:center;margin:5px 0}.bar span{padding:2px 8px;border-radius:6px;background:#ffffff14;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:13px}.bar i{display:block;height:10px;border-radius:5px;background:var(--acc);min-width:2px}
+#shared{position:fixed;inset:0;z-index:40;overflow:auto;padding:16px;background:var(--bg)}#shared .tier{margin-bottom:6px}#shared h2{margin:0}
 #player video,#player iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:10px;background:#000;display:block}</style>
 <div id="modal"><div id="box"><button id="x" aria-label="Close" title="Close (Esc)">✕</button><div id="content"></div><div class="row"><button id="close">Close</button></div></div></div>
 <script>
@@ -164,8 +168,8 @@ async function gql(query,variables){let r;
  try{r=await fetch("https://graphql.anilist.co",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query,variables})})}catch{throw Error("Couldn't reach AniList. Check your connection, or wait a minute.")}
  if(r.status==429)throw Error("AniList is rate limiting. Wait a minute and try again.");
  const j=await r.json().catch(()=>({}));if(!r.ok||!j.data)throw Error(r.status==404?"Not found on AniList. Check the username.":j.errors?.[0]?.message||"AniList didn't answer properly.");return j.data}
-const MF="id idMal genres seasonYear startDate{year} averageScore title{english romaji} coverImage{large}";
-const meta=m=>({aid:m.id,g:m.genres||[],y:m.seasonYear||m.startDate?.year||null,avg:m.averageScore||0});
+const MF="id idMal genres seasonYear startDate{year} averageScore title{english romaji} coverImage{large} studios(isMain:true){nodes{name}}";
+const meta=m=>({aid:m.id,g:m.genres||[],y:m.seasonYear||m.startDate?.year||null,avg:m.averageScore||0,sd:(m.studios?.nodes||[]).map(n=>n.name)});
 $("ani").onclick=async()=>{const n=$("user").value.trim(),b=$("ani");if(!n)return;b.disabled=true;say("Loading...");
  try{const d=await gql(`query($n:String){MediaListCollection(userName:$n,type:ANIME){lists{entries{status score(format:POINT_100) media{${MF}}}}}}`,{n});
   const A=S.boards.anime,have=new Map(A.items.map(x=>[x.t,x]));let k=0,u=0;
@@ -382,7 +386,7 @@ async function tourney(all,n){const L=[...all];for(let i=L.length-1;i>0;i--){con
  onClose=null;guard=null;snapshot();const R=T.out.map(o=>o[0]);
  B.last={rounds:T.rounds.map(r=>({name:r.name,m:r.m.map(m=>m.map(x=>x?x.id:null))})),info:Object.fromEntries(P.map(x=>[x.id,[x.th?.song||x.t,x.th?x.th.anime+" · "+x.th.slug:""]]))};
  B.items=B.items.filter(x=>!R.includes(x)).concat(R);
- for(const [x,k] of T.out)x.z=B.tiers[Math.min(B.tiers.length-1,k)].id;
+ for(const [x,k] of T.out)x.z=B.tiers[Math.min(B.tiers.length-1,Math.max(0,k-1))].id;
  draw();showBracket(true)}
 function showBracket(just){const D=B.last;if(!D)return;
  const entry=(id,cls)=>{const e=el("div","en "+cls),p=el("div","th"),t=el("div"),x=B.items.find(y=>y.id==id),[a,b]=D.info[id]||["Removed",""];if(x?.img)p.style.backgroundImage=`url("${x.img}")`;t.append(el("b",null,a));if(b)t.append(el("small",null,b));e.append(p,t);return e};
@@ -391,7 +395,7 @@ function showBracket(just){const D=B.last;if(!D)return;
    if(b)c.append(entry(a,a==w?"w":"l"),entry(b,b==w?"w":"l"));else c.append(entry(a,""),el("div","bye","No match this round, straight through"));M.append(c)}}
  const champ=D.rounds.at(-1).m[0][2],c=el("div","mt");c.append(entry(champ,"w"));col("👑 Winner").append(c);
  const f=el("div","row");f.append(btn("See my tier list",close_,"pri"));
- open_(el("h3",null,"👑 "+(D.info[champ]||["?"])[0]+" won"),el("p","mut",(just?"All songs are now placed in your tiers by how far they got. ":"")+"Green won the match, crossed out lost."+(just?" You can reopen this any time with 📊 Last bracket.":"")),g,f)}
+ open_(el("h3",null,"👑 "+(D.info[champ]||["?"])[0]+" won"),el("p","mut",(just?"Everything is now in your tiers by how far it got: the winner and the finalist in the top tier, semifinal losers one tier lower, and so on. ":"")+"Green won the match, crossed out lost."+(just?" You can reopen this any time with 📊 Last bracket.":"")),g,f)}
 $("lastBracket").onclick=()=>showBracket(false);
 /* watch next */
 $("next").onclick=()=>{const A=S.boards.anime,top=new Set(A.tiers.slice(0,2).map(t=>t.id)),w={};
@@ -419,11 +423,70 @@ $("save").onclick=async()=>{const W=1000,L=110,w=96,h=134,g=8,per=Math.floor((W-
    if(x.img){const m=new Image();m.crossOrigin="anonymous";m.src=x.img;try{await m.decode();q.drawImage(m,px,py,w,h);ok=true}catch{}}
    if(!ok||x.th){if(ok){q.fillStyle="#000b";q.fillRect(px,py+h-34,w,34)}q.fillStyle="#f3f1ea";q.font="11px system-ui";q.fillText(x.th?x.th.slug:x.t||"",px+w/2,py+(ok?h-17:h/2),w-6)}}
   q.textAlign="left";y+=r.H+6}
- const im=el("img","out");im.alt="Your tier list";im.src=c.toDataURL("image/png");open_(im,el("p","mut","Right-click (or long-press on a phone) the picture to save it."))};
+ const im=el("img","out");im.alt="Your tier list";im.src=c.toDataURL("image/png");const r=el("div","row"),blob=await new Promise(ok=>c.toBlob(ok,"image/png")),f=new File([blob],fname(B.title)+".png",{type:"image/png"});
+ r.append(btn("⬇ Download image",()=>dl(f.name,blob),"pri"));if(navigator.canShare?.({files:[f]}))r.append(btn("Share…",()=>navigator.share({files:[f],title:B.title}).catch(()=>{})));
+ open_(im,r)};
+/* ---- share, backup, taste profile ---- */
+const b64=u=>{let s="";for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")};
+const unb64=t=>Uint8Array.from(atob(t.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
+async function pipe(bytes,S_){return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(S_)).arrayBuffer())}
+const pack=async o=>b64(await pipe(new TextEncoder().encode(JSON.stringify(o)),new CompressionStream("deflate-raw")));
+const unpack=async t=>JSON.parse(new TextDecoder().decode(await pipe(unb64(t),new DecompressionStream("deflate-raw"))));
+const dl=(name,blob)=>{const a=el("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
+const fname=s=>(s||"tier list").replace(/[^\p{L}\p{N} ._-]/gu,"").trim().slice(0,60)||"tier list";
+const ytUrl=id=>id?"https://www.youtube.com/watch?v="+id:"";
+function shareData(){const ix=new Map(B.tiers.map((t,i)=>[t.id,i]));
+ return{v:1,k:S.cur,n:B.title,t:B.tiers.map(t=>[t.n,t.c]),i:B.items.filter(x=>ix.has(x.z)).map(x=>[ix.get(x.z),x.t||"",x.img&&!x.img.startsWith("data:")?x.img:"",x.th?.yt||""])}}
+async function shareLink(){const p=await pack(shareData());return location.origin+location.pathname+"#s="+p}
+function sharedView(d){const o=el("div");o.id="shared";const top=el("div","row"),h=el("h2",null,d.n||"Tier list");
+ const go=btn("Make my own tier list",()=>{o.remove();history.replaceState(null,"",location.pathname+location.search)},"pri");top.append(h,el("span","sp"),go);o.append(top);
+ d.t.forEach(([n,c],ti)=>{const r=el("div","tier"),l=el("div","lab"),z=el("div","zone");l.style.background=c;l.style.color=ink(c);l.append(el("div",null,n));r.append(l,z);
+  for(const [t_,name,img,yt] of d.i)if(t_==ti){const e=el("div","it"+(img?" img":""));e.style.cursor=yt?"pointer":"default";e.title=name;if(img)e.style.backgroundImage=`url("${img}")`;e.append(el("span",null,name));
+   if(yt){const p=el("i","p","▶");e.append(p);e.onclick=()=>window.open(ytUrl(yt),"_blank","noopener")}z.append(e)}
+  o.append(r)});
+ o.append(el("p","mut","This is a read-only copy of someone's tier list. Nothing here changes your own list."));document.body.append(o)}
+async function openHash(){const m=location.hash.match(/^#s=(.+)$/);if(!m)return;
+ try{const d=await unpack(m[1]);if(!Array.isArray(d.t)||!Array.isArray(d.i))throw 0;document.getElementById("shared")?.remove();sharedView(d)}catch{say("That share link looks cut off or broken. Ask your friend for a new one.")}}
+addEventListener("hashchange",openHash);
+const adopt=o=>{const f=fresh(),b=o.boards||{};for(const [k] of BOARDS)if(b[k]&&Array.isArray(b[k].tiers)&&Array.isArray(b[k].items))f.boards[k]=b[k];f.cur=f.boards[o.cur]?o.cur:"anime";return f};
+function importFile(file){const rd=new FileReader();rd.onload=()=>{let o;try{const j=JSON.parse(rd.result);o=j.state||j;if(!o.boards)throw 0}catch{say("That file isn't a Shelfrank backup.");return}
+  const n=Object.values(o.boards).reduce((a,b)=>a+(b.items?.length||0),0),w=el("div"),r=el("div","row");
+  r.append(btn("Replace my lists",()=>{const prev=JSON.stringify(S);S=adopt(o);close_();draw();say(`Imported ${n} cards.`,"Undo",()=>{S=JSON.parse(prev);draw();say("")})},"pri"),btn("Cancel",close_));
+  w.append(el("h3",null,"Import this backup?"),el("p","mut",`It holds ${n} cards. This replaces everything on this device. You can undo it right after.`),r);open_(w)};rd.readAsText(file)}
+function tasteProfile(){const w=el("div"),n=B.tiers.length,idx=new Map(B.tiers.map((t,i)=>[t.id,i]));
+ const rated=x=>x.sc>0?x.sc/10:idx.has(x.z)?(n>1?10-idx.get(x.z)*9/(n-1):10):null;
+ const total=B.items.length,ranked=B.items.filter(x=>idx.has(x.z)).length;
+ w.append(el("h3",null,"📈 Taste profile · "+B.title));
+ const stat=(a,b)=>{const d=el("div","stat");d.append(el("b",null,a),el("small",null,b));return d},row=el("div","stats");
+ const rs=B.items.map(rated).filter(v=>v!=null),avg=rs.length?(rs.reduce((a,b)=>a+b,0)/rs.length).toFixed(1):"–";
+ row.append(stat(total,"cards"),stat(ranked,"in tiers"),stat(avg,"average rating"));
+ if(S.cur=="anime"){const a=B.items.filter(x=>x.avg>0);if(a.length)row.append(stat((a.reduce((s,x)=>s+x.avg,0)/a.length/10).toFixed(1),"avg AniList score of your list"))}
+ w.append(row);
+ w.append(el("h4",null,"Your tiers"));const mx=Math.max(1,...B.tiers.map(t=>B.items.filter(x=>x.z==t.id).length));
+ for(const t of B.tiers){const c=B.items.filter(x=>x.z==t.id).length,r=el("div","bar"),l=el("span",null,t.n),f=el("i");l.style.background=t.c;l.style.color=ink(t.c);f.style.width=c/mx*100+"%";f.style.background=t.c;r.append(l,f,el("small",null,c));w.append(r)}
+ const top=(key,min)=>{const m=new Map();for(const x of B.items){const v=rated(x);if(v==null)continue;for(const k of key(x)){const e=m.get(k)||[0,0];e[0]+=v;e[1]++;m.set(k,e)}}
+  return [...m].filter(([,e])=>e[1]>=min).map(([k,e])=>[k,e[0]/e[1],e[1]]).sort((a,b)=>b[1]-a[1]||b[2]-a[2]).slice(0,7)};
+ const list=(title,rows,empty)=>{w.append(el("h4",null,title));if(!rows.length){w.append(el("p","mut",empty));return}
+  for(const [k,v,c] of rows){const r=el("div","bar"),l=el("span",null,k),f=el("i");f.style.width=v*10+"%";r.append(l,f,el("small",null,v.toFixed(1)+" · "+c+" titles"));w.append(r)}};
+ if(S.cur=="anime"){list("Favorite genres",top(x=>x.g||[],Math.min(3,Math.max(1,Math.round(total/20)))),"Import your list or rank some anime to see this.");
+  const has=B.items.some(x=>x.sd?.length);list("Favorite studios",has?top(x=>x.sd||[],2):[],has?"Not enough titles from one studio yet.":"Studios are missing from your saved list. Press Import from AniList once more and they'll be added.")}
+ else{const by=top(x=>x.th?[x.th.anime]:[],2);list("Anime with your best songs",by,"Rank a few songs to see this.")}
+ w.append(el("p","mut","Ratings use the score you gave on AniList or MAL. Titles you haven't scored use their tier instead (S = 10, lowest tier = 1)."));
+ open_(w)}
+function menu(){const w=el("div","menu");w.append(el("h3",null,"Share & backup"));
+ const item=(t,d,f)=>{const b=btn("",f);b.append(el("b",null,t),el("small",null,d));w.append(b)};
+ item("🖼 Save as image","Download a picture of this board for Discord or Reddit.",()=>{close_();$("save").click()});
+ item("🔗 Share link","A link that opens this board read-only, so friends can see it.",async()=>{try{const u=await shareLink(),i=el("input","field"),d=el("div"),r=el("div","row");i.value=u;i.readOnly=true;i.onfocus=()=>i.select();
+   r.append(btn("Copy link",async()=>{try{await navigator.clipboard.writeText(u);say("Link copied.")}catch{i.select();say("Select the link and copy it.")}},"pri"));
+   d.append(el("h3",null,"Share link"),el("p","mut",`Shows the ${B.items.filter(x=>x.z!="pool").length} cards in your tiers, read-only. Your unranked cards and your API key are not included.`+(u.length>6000?" This link is long, so some chat apps may cut it off. If that happens, share the image instead.":"")),i,r);open_(d)}catch{say("Your browser can't make share links.")}});
+ item("💾 Export backup","Save all four boards to a file. Use it to move to another device.",()=>{dl(`shelfrank-backup-${new Date().toISOString().slice(0,10)}.json`,new Blob([JSON.stringify({app:"shelfrank",v:1,state:S})],{type:"application/json"}));close_();say("Backup saved to your downloads.")});
+ const imp=el("label","btn");imp.append(el("b",null,"📂 Import backup"),el("small",null,"Load a backup file from another device."));const fi=el("input");fi.type="file";fi.accept=".json,application/json";fi.hidden=true;fi.onchange=()=>{if(fi.files[0])importFile(fi.files[0])};imp.append(fi);w.append(imp);
+ item("📈 Taste profile","Your favorite genres, studios and average score.",tasteProfile);open_(w)}
+$("more").onclick=menu;
 function start(d){let o=d&&(d.boards||d.tiers)?d:null;if(!o)try{o=JSON.parse(localStorage.getItem("shelfrank"))}catch{}
  S=fresh();if(o?.boards)S=o;else if(o?.tiers)S.boards.anime={title:o.title,tiers:o.tiers,items:o.items||[]};
 for(const b of Object.values(S.boards))for(const x of b.items)if(x.th&&DEAD.has(x.th.yt)){x.th.yt="";delete x.th.v}
- draw()}
+ draw();openHash()}
 window.claude?.hot?.snapshot?.(()=>S);
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
 </script></body></html>

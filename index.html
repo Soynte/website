@@ -195,12 +195,13 @@ $("pick").onclick=()=>{if(busy)return;const src=S.boards.anime.items.filter(x=>x
  const rows=src.map(x=>{const l=el("label"),c=el("input");c.type="checkbox";c.onchange=()=>{c.checked?on.add(x):on.delete(x);upd()};l.append(c,el("span",null,x.t));L.append(l);return{x,l,c}});
  const go=btn("",()=>{const c=[...on];close_();load(S.cur,c)},"pri");
  function upd(){go.textContent=`Get selected (${on.size})`;go.disabled=!on.size}
- const picked=new Set();
- for(const [id,name] of TABS){const b=btn(name,()=>{picked.has(id)?picked.delete(id):picked.add(id);b.classList.toggle("on");for(const r of rows)r.l.hidden=picked.size&&!picked.has(st(r.x))});bar.append(b)}
+ const picked=new Set(),sq=el("input","field grow");sq.type="search";sq.placeholder="Search your anime";
+ const vis=()=>{const q=sq.value.trim().toLowerCase();for(const r of rows)r.l.hidden=!!(picked.size&&!picked.has(st(r.x)))||!r.x.t.toLowerCase().includes(q);count()};sq.oninput=vis;
+ for(const [id,name] of TABS){const b=btn(name,()=>{picked.has(id)?picked.delete(id):picked.add(id);b.classList.toggle("on");vis()});bar.append(b)}
  bar.append(btn("Select shown",()=>{for(const r of rows)if(!r.l.hidden){r.c.checked=true;on.add(r.x)}upd()}));
- upd();const every=btn("",()=>{const c=rows.filter(r=>!r.l.hidden).map(r=>r.x);if(!c.length)return;close_();load(S.cur,c)},"pri");
- const count=()=>every.textContent=`⚡ Get all ${rows.filter(r=>!r.l.hidden).length}`;count();bar.addEventListener("click",count);
- const foot=el("div","row");foot.append(every,go);open_(h,note,bar,foot,L)};
+ let count;upd();const every=btn("",()=>{const c=rows.filter(r=>!r.l.hidden).map(r=>r.x);if(!c.length)return;close_();load(S.cur,c)},"pri");
+ count=()=>every.textContent=`⚡ Get all ${rows.filter(r=>!r.l.hidden).length}`;count();
+ const foot=el("div","row");foot.append(every,go);open_(h,note,sq,bar,foot,L);sq.focus()};
 async function load(kind,list){busy=true;let stopped=false;const prog=m=>say(m,"Stop",()=>{stopped=true;say("Stopping...")});const T=S.boards[kind],have=new Set(T.items.map(x=>x.key));let k=0,fail=0,err="";
  const add=(key,o)=>{if(have.has(key))return;have.add(key);T.items.push({id:uid(),key,z:"pool",...o});k++};
  if(kind=="char"){for(let i=0;i<list.length;i+=5){if(stopped)break;prog(`Looking up characters... ${i}/${list.length}`);

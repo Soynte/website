@@ -1,0 +1,10 @@
+<!DOCTYPE html><meta charset="utf-8"><pre id="o">running…</pre><iframe id="f" src="index.html" style="width:1px;height:1px;border:0"></iframe><script>
+const o=document.getElementById("o"),log=s=>o.textContent+="\n"+s;
+const f=document.getElementById("f");
+f.onload=async()=>{o.textContent="";const w=f.contentWindow;
+const cases=[["Re:ZERO -Starting Life in Another World- Season 2 Part 2","OP1","Long shot"],["Demon Slayer: Kimetsu no Yaiba Hashira Training Arc","OP1","Mugen"],["Death Note","OP1","the WORLD"],["Attack on Titan","OP1","Guren no Yumiya"],["Jujutsu Kaisen","ED1","LOST IN PARADISE"],["Frieren: Beyond Journey's End","OP1","Yuusha"]];
+for(const [a,s,so] of cases){const x={th:{anime:a,slug:s,song:so}};const c=await w.ytFind(x);let title="";
+ if(x.th.yt){try{const r=await fetch("https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v="+x.th.yt);const j=await r.json();title=j.title+" | "+j.author_name}catch(e){title="(oembed failed)"}}
+ log(`${a} ${s} "${so}" -> code="${c}" id=${x.th.yt||"-"} ${title}`)}
+log("DONE")};
+</script>

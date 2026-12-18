@@ -2,7 +2,7 @@
 const o=document.getElementById("o"),log=s=>o.textContent+="\n"+s;
 const f=document.getElementById("f");
 f.onload=async()=>{try{o.textContent="";const w=f.contentWindow;
-const cases=[["Re:ZERO -Starting Life in Another World- Season 2 Part 2","OP1","Long shot"],["Jujutsu Kaisen","ED1","LOST IN PARADISE"],["Frieren: Beyond Journey's End","ED1","Anytime Anywhere"],["Chainsaw Man","ED1","CHAINSAW BLOOD"],["Demon Slayer: Kimetsu no Yaiba Hashira Training Arc","OP1","Mugen"],["Black Clover","OP6","Rakugaki Page"],["Death Note","ED1","Alumina"]];
+const cases=[["Demon Slayer: Kimetsu no Yaiba Hashira Training Arc","OP1","Mugen"],["Attack on Titan","OP1","Guren no Yumiya"],["Jujutsu Kaisen","OP1","Kaikai Kitan"],["Tokyo Ghoul","OP1","unravel"],["Naruto Shippuden","OP16","Silhouette"],["Oshi no Ko","OP1","Idol"],["Fullmetal Alchemist: Brotherhood","ED1","Uso"],["Re:ZERO -Starting Life in Another World- Season 2 Part 2","OP1","Long shot"]];
 for(const [a,s,so] of cases){const x={th:{anime:a,slug:s,song:so}};const c=await w.ytFind(x);let title="";
  if(x.th.yt){try{const r=await fetch("https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v="+x.th.yt);const j=await r.json();title=j.title+" | "+j.author_name}catch(e){title="(oembed failed)"}}
  log(`${a} ${s} "${so}" -> code="${c}" ${title}`)}

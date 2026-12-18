@@ -243,7 +243,7 @@ async function themesFor(aid){let r=null;
 /* YouTube search for a song that has no link yet (needs the free API key) */
 const ytQ=t=>[t.anime,t.slug.replace("OP","opening ").replace("ED","ending "),t.song].join(" ");
 const PEND=new WeakMap();
-const BADT=/lyric|\bcover\b|\breact|\bamv\b|\bshorts?\b|#short|full ver|full size|full song|piano|remix|instrumental|karaoke|\b8d\b|slowed|nightcore|tiktok|\bost\b|mashup|\blive\b|guitar|\bdrums?\b|violin|dance cover|parody|gameplay|trailer|teaser|\bsub(?:s|bed)?\b|\bai\b|русск|reverse|sped up|speed up|extended|\bloop\b|1 hour/i;
+const BADT=/lyric|\bcover\b|\breact|\bamv\b|\bshorts?\b|#short|full ver|full size|full song|piano|remix|instrumental|karaoke|\b8d\b|slowed|nightcore|tiktok|\bost\b|mashup|\blive\b|guitar|\bdrums?\b|violin|dance cover|parody|gameplay|trailer|teaser|\bsub(?:s|bed)?\b|\bai\b|русск|reverse|sped up|speed up|extended|\bloop\b|1 hour|\blego\b|minecraft|roblox|\bmmd\b|remake|recreat|fan.?made|\bmemes?\b|8.?bit|chiptune|orchestra|acoustic|english (?:ver|dub|cover)|every anime|\bvr\b|reanimat|\bytp\b/i;
 const OFFC=/crunchyroll|aniplex|toho|muse|funimation|viz|netflix|kadokawa|pony canyon|lantis|sony|toei|pierrot|mappa|studio|bandai|warner|disney|gkids|anime limited|anime network|official|animelab|tv ?tokyo|nippon|avex|king records|universal|victor|columbia|nbc|shueisha|square enix|kodansha|ufotable|wit|bones|madhouse|cloverworks/i;
 const secs=d=>{const m=(d||"").match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/)||[];return (+m[1]||0)*3600+(+m[2]||0)*60+(+m[3]||0)};
 /* picks the real opening/ending: 1:00-2:30 long, embeddable, not lyrics/covers/shorts, official or creditless uploads first */
@@ -263,14 +263,16 @@ function rank(c,t,skip){const ed=t.slug.startsWith("ED"),ty=ed?"ending":"opening
   let sc=0;if(OFFC.test(v.ch||""))sc+=3;else if(v.ver)sc+=1;if(/creditless|non.?credit|\bncop\b|\bnced\b|clean/i.test(v.title))sc+=2;
   if(new RegExp(ty=="ending"?"ending|\\bed\\b":"opening|\\bop\\b","i").test(v.title))sc+=2;if(S&&n.includes(S))sc+=2;if(A&&n.includes(A))sc+=2;sc-=Math.abs(v.d-90)/60;
   if(sc>=3)out.push([sc,v.id])}
- return out.sort((a,b)=>b[0]-a[0]).map(o=>o[1])}
+ return out.sort((a,b)=>b[0]-a[0])}
 const save=(t,id)=>{t.yt=id;t.v=3;persist();return""};
 function ytFind(x,skip){const t=x.th;if(t.yt&&!skip)return Promise.resolve("");
  if(PEND.has(t))return PEND.get(t);const ty=t.slug.startsWith("ED")?"ending":"opening",sw=t.slug.replace(/^(OP|ED)/,ty+" "),base=`${t.anime} ${sw} ${t.song}`,sb=`${shortName(t.anime)} ${sw} ${t.song}`;
  const pr=(async()=>{try{let down=false;
-  for(const q of [...new Set([sb+" creditless",base+" creditless",sb])]){const it=await piped(q);if(!it){down=true;break}
-   const c=it.map(v=>({id:(String(v.url||"").match(/[?&]v=([\w-]{11})/)||[])[1],title:v.title||"",ch:v.uploaderName||"",ver:v.uploaderVerified,d:v.duration,desc:v.shortDescription||"",short:v.isShort}));
-   for(const id of rank(c,t,skip).slice(0,4))if(await embOk(id))return save(t,id)}
+  const all=new Map();
+  for(const q of [...new Set([sb+" creditless",`${shortName(t.anime)} ${ty} ${t.song}`,base])]){const it=await piped(q);if(!it){down=true;break}
+   for(const v of it){const id=(String(v.url||"").match(/[?&]v=([\w-]{11})/)||[])[1];if(id&&!all.has(id))all.set(id,{id,title:v.title||"",ch:v.uploaderName||"",ver:v.uploaderVerified,d:v.duration,desc:v.shortDescription||"",short:v.isShort})}
+   const R=rank([...all.values()],t,skip);if(R.length&&R[0][0]>=7)break}
+  for(const [,id] of rank([...all.values()],t,skip).slice(0,4))if(await embOk(id))return save(t,id)
   if(!key())return down?"down":"none";
   const k=encodeURIComponent(key()),r=await fetch("https://www.googleapis.com/youtube/v3/search?part=id&type=video&videoEmbeddable=true&videoDuration=short&maxResults=25&q="+encodeURIComponent(base+" creditless")+"&key="+k),j=await r.json();
   if(!r.ok)throw Error((j.error?.message||"YouTube refused the request.").replace(/<[^>]*>/g,""));
@@ -278,7 +280,7 @@ function ytFind(x,skip){const t=x.th;if(t.yt&&!skip)return Promise.resolve("");
   const r2=await fetch("https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,status&id="+ids.slice(0,50).join(",")+"&key="+k),j2=await r2.json();
   if(!r2.ok)throw Error((j2.error?.message||"YouTube refused the request.").replace(/<[^>]*>/g,""));
   const c=(j2.items||[]).filter(v=>!(v.status&&(v.status.embeddable===false||(v.status.privacyStatus&&v.status.privacyStatus!="public")))).map(v=>({id:v.id,title:v.snippet.title,ch:v.snippet.channelTitle,d:secs(v.contentDetails.duration),desc:v.snippet.description})),best=rank(c,t,skip)[0];
-  return best?save(t,best):"none"}catch(e){return e.message}finally{PEND.delete(t)}})();PEND.set(t,pr);return pr}
+  return best?save(t,best[1]):"none"}catch(e){return e.message}finally{PEND.delete(t)}})();PEND.set(t,pr);return pr}
 const ytWhy=c=>c=="down"?"The free video search isn't answering right now. Try again in a minute, or paste a link under More options.":c=="nokey"?"This song has no YouTube link yet. Add your free YouTube key with 🔑 under More options (or 🔎 Find all YouTube links), or paste a link.":c=="none"?"No official opening video was found for this song. Paste a link under More options.":"YouTube search failed: "+c;
 async function mount(box,x,note,first,hold){const t=x.th,me=box._run={},live=()=>box._run==me&&box.isConnected;let want=!hold,media=null;
  box._play=()=>{want=true;media?.play()};box._pause=()=>{want=false;media?.pause()};

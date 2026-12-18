@@ -135,7 +135,7 @@ function draw(){B=S.boards[S.cur];const an=S.cur=="anime";
   l.append(n,d);const z=el("div","zone");z.dataset.z=t.id;r.append(l,z);T.append(r)});
  $("pool").replaceChildren();$("pool").dataset.z="pool";
  const Z=new Map([...document.querySelectorAll(".zone")].map(z=>[z.dataset.z,z]));
- for(const x of B.items){const e=el("div","it"+(x.img?" img":"")+(x.th?" song":""));e.dataset.id=x.id;e.title=x.t||"";if(x.img)e.style.backgroundImage=`url("${x.img}")`;
+ for(const x of B.items){const e=el("div","it"+(x.img?" img":"")+(x.th?" song":""));e.dataset.id=x.id;e.title=x.t||"";if(x.img)e.style.backgroundImage=hd(x.img);
   if(x.t)e.append(el("span",null,x.t));
   const k=el("i","x","×");k.onpointerdown=v=>v.stopPropagation();k.onclick=()=>{const b=B,i=b.items.indexOf(x);b.items.splice(i,1);draw();say(`Removed ${x.t||"card"}.`,"Undo",()=>{b.items.splice(i,0,x);draw();say("")})};e.append(k);
   if(x.th){const p=el("i","p","▶");p.onpointerdown=v=>v.stopPropagation();p.onclick=()=>play(x);e.append(p)}
@@ -168,19 +168,19 @@ async function gql(query,variables){let r;
  try{r=await fetch("https://graphql.anilist.co",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query,variables})})}catch{throw Error("Couldn't reach AniList. Check your connection, or wait a minute.")}
  if(r.status==429)throw Error("AniList is rate limiting. Wait a minute and try again.");
  const j=await r.json().catch(()=>({}));if(!r.ok||!j.data)throw Error(r.status==404?"Not found on AniList. Check the username.":j.errors?.[0]?.message||"AniList didn't answer properly.");return j.data}
-const MF="id idMal genres seasonYear startDate{year} averageScore title{english romaji} coverImage{large} studios(isMain:true){nodes{name}}";
+const MF="id idMal genres seasonYear startDate{year} averageScore title{english romaji} coverImage{extraLarge large} studios(isMain:true){nodes{name}}";
 const meta=m=>({aid:m.id,g:m.genres||[],y:m.seasonYear||m.startDate?.year||null,avg:m.averageScore||0,sd:(m.studios?.nodes||[]).map(n=>n.name)});
 $("ani").onclick=async()=>{const n=$("user").value.trim(),b=$("ani");if(!n)return;b.disabled=true;say("Loading...");
  try{const d=await gql(`query($n:String){MediaListCollection(userName:$n,type:ANIME){lists{entries{status score(format:POINT_100) media{${MF}}}}}}`,{n});
   const A=S.boards.anime,have=new Map(A.items.map(x=>[x.t,x]));let k=0,u=0;
   for(const l of d.MediaListCollection.lists)for(const {status:s,score:sc,media:m} of l.entries){const t=m.title.english||m.title.romaji,info={...meta(m),s,sc},o=have.get(t);
-   if(o){Object.assign(o,info);if(!o.img)o.img=m.coverImage.large;u++;continue}
-   const x={id:uid(),t,...info,img:m.coverImage.large,z:"pool"};have.set(t,x);A.items.push(x);k++}
+   if(o){Object.assign(o,info);if(!o.img)o.img=m.coverImage.extraLarge||m.coverImage.large;u++;continue}
+   const x={id:uid(),t,...info,img:m.coverImage.extraLarge||m.coverImage.large,z:"pool"};have.set(t,x);A.items.push(x);k++}
   draw();say(`Added ${k} anime, updated ${u}.`)}catch(e){say(e.message)}
  b.disabled=false};
 async function enrichMal(){const L=S.boards.anime.items.filter(x=>x.mal&&!x.aid);
  for(let i=0;i<L.length;i+=50){const c=L.slice(i,i+50),d=await gql(`query($i:[Int]){Page(perPage:50){media(idMal_in:$i,type:ANIME){${MF}}}}`,{i:c.map(x=>x.mal)});
-  for(const m of d.Page.media)for(const x of c)if(x.mal==m.idMal)Object.assign(x,meta(m),{img:x.img||m.coverImage.large});await wait(800)}}
+  for(const m of d.Page.media)for(const x of c)if(x.mal==m.idMal)Object.assign(x,meta(m),{img:x.img||m.coverImage.extraLarge||m.coverImage.large});await wait(800)}}
 $("mal").onchange=async v=>{const f=v.target.files[0];if(!f)return;const d=new DOMParser().parseFromString(await f.text(),"text/xml"),a=[...d.querySelectorAll("anime series_title")],A=S.boards.anime;
  for(const n of a){const P=n.parentElement,q=k=>P.querySelector(k)?.textContent.trim(),t=n.textContent.trim();
   const info={s:{"Watching":"CURRENT","Completed":"COMPLETED","On-Hold":"PAUSED","Dropped":"DROPPED","Plan to Watch":"PLANNING"}[q("my_status")],sc:10*(+q("my_score")||0),mal:+q("series_animedb_id")||0},o=A.items.find(x=>x.t==t);
@@ -221,6 +221,7 @@ async function load(kind,list){busy=true;let stopped=false;const prog=m=>say(m,"
 const DEAD=new Set(["NgU7SseSim4", "45yi7bopMu0", "JPDj8kVtf94", "_dYk_7enHo0", "Jzfd-jQDCZI", "DWtwVTDtR7Y", "OHV54oW82Nk", "725KBI_r2A0", "URRuuD5zckA", "5Q-l7Z259rA", "2FJlbPqka3M"]);
 const POP={op:[["Attack on Titan","Guren no Yumiya","Linked Horizon",""],["Demon Slayer","Gurenge","LiSA","pmanD_s7G3U"],["Jujutsu Kaisen","Kaikai Kitan","Eve","GwaRztMaoY0"],["Fullmetal Alchemist: Brotherhood","again","YUI",""],["Death Note","the WORLD","NIGHTMARE","Bt3D3Ca9nww"],["Frieren","Yuusha","YOASOBI",""],["Oshi no Ko","Idol","YOASOBI","ZYlaUrj2Zkk"],["Chainsaw Man","KICK BACK","Kenshi Yonezu","dFlDRhvM4L0"],["Tokyo Ghoul","unravel","TK from Ling tosite sigure","7aMOurgDB-o"],["Naruto Shippuden","Silhouette","KANA-BOON","zVgKnfN9i34","OP16"],["One Piece","We Are!","Hiroshi Kitadani","TFDDwEQhexs"]],
 ed:[["Attack on Titan","Utsukushiki Zankoku na Sekai","Yoko Hikasa","QBlYYOsdG-U"],["Demon Slayer","from the edge","FictionJunction feat. LiSA",""],["Jujutsu Kaisen","LOST IN PARADISE","ALI feat. AKLO","6riDJMI-Y8U"],["Fullmetal Alchemist: Brotherhood","Uso","SID",""],["Death Note","Alumina","NIGHTMARE","pBiFmadbQg8"],["Frieren","Anytime Anywhere","milet",""],["Oshi no Ko","Mephisto","QUEEN BEE",""],["Chainsaw Man","CHAINSAW BLOOD","Vaundy",""],["Tokyo Ghoul","Seijatachi","People In The Box",""],["Naruto Shippuden","Nagareboshi","HOME MADE Kazoku",""],["One Piece","Memories","Maki Otsuki",""]]};
+const hd=u=>/\/cover\/large\//.test(u||"")?`url("${u.replace("/cover/large/","/cover/extraLarge/")}"),url("${u}")`:`url("${u}")`;
 const norm=s=>(s||"").toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
 const known=(kind,song)=>(POP[kind]||[]).find(p=>norm(p[1])==norm(song))?.[3]||"";
 $("popular").onclick=()=>{const k=S.cur;let n=0;for(const [anime,song,artist,yt,sl] of POP[k]){
@@ -282,10 +283,10 @@ function ytFind(x,skip){const t=x.th;if(t.yt&&!skip)return Promise.resolve("");
   const c=(j2.items||[]).filter(v=>!(v.status&&(v.status.embeddable===false||(v.status.privacyStatus&&v.status.privacyStatus!="public")))).map(v=>({id:v.id,title:v.snippet.title,ch:v.snippet.channelTitle,d:secs(v.contentDetails.duration),desc:v.snippet.description})),best=rank(c,t,skip)[0];
   return best?save(t,best[1]):"none"}catch(e){return e.message}finally{PEND.delete(t)}})();PEND.set(t,pr);return pr}
 const ytWhy=c=>c=="down"?"The free video search isn't answering right now. Try again in a minute, or paste a link under More options.":c=="nokey"?"This song has no YouTube link yet. Add your free YouTube key with 🔑 under More options (or 🔎 Find all YouTube links), or paste a link.":c=="none"?"No official opening video was found for this song. Paste a link under More options.":"YouTube search failed: "+c;
-async function mount(box,x,note,first,hold){const t=x.th,me=box._run={},live=()=>box._run==me&&box.isConnected;let want=!hold,media=null;
+async function mount(box,x,note,first,hold){const t=x.th,me=box._run={},live=()=>box._run==me&&box.isConnected;box._thumb?.();let want=!hold,media=null;
  box._play=()=>{want=true;media?.play()};box._pause=()=>{want=false;media?.pause()};
  box.replaceChildren();note("Loading...");
- if(!t.yt&&location.protocol!="file:"){note("Searching YouTube...");const c=await ytFind(x);if(!live())return;if(c){const w=el("div");w.style.cssText="display:grid;place-content:center;justify-items:center;gap:10px;text-align:center;padding:10px";w.append(btn("↻ Try again",()=>mount(box,x,note,first)));box.replaceChildren(w);note(ytWhy(c));return}}
+ if(!t.yt&&location.protocol!="file:"){note("Searching YouTube...");const c=await ytFind(x);if(!live())return;if(c){const w=el("div");w.style.cssText="display:grid;place-content:center;justify-items:center;gap:10px;text-align:center;padding:10px";w.append(btn("↻ Try again",()=>mount(box,x,note,first)));box.replaceChildren(w);note(ytWhy(c));return}box._thumb?.()}
  if(!t.yt){note("No YouTube link yet. Paste one under More options.");return}
  if(location.protocol=="file:"){note("YouTube only plays on the hosted site.");return}
  const d=el("div");box.replaceChildren(d);note("Playing from YouTube.");
@@ -370,8 +371,11 @@ function tourneySetup(all){const s=el("select");[4,8,16,32,64].filter(n=>n<all.l
  open_(el("h3",null,"🏆 Tournament"),el("p","mut","Every match is a 1v1. The winner moves on and the loser is out, until one song is left. How far each song gets decides its tier."),r)}
 function contender(x,pick){const w=el("div"),scr=el("div","scr"),box=el("div","med"),t=x.th||{},note=el("small");
  const p=btn("▶ Play",()=>{document.querySelectorAll(".scr").forEach(o=>{if(o!=scr)o.stop()});p.hidden=note.hidden=false;p.hidden=true;const v=box.querySelector("video");if(v&&v.paused&&!t.from)v.currentTime=0;box._play?.()},"poster");
- const lo=x.img;if(lo)p.style.backgroundImage=`url("${lo}")`;
- if(t.yt){const im=new Image();im.onload=()=>{if(im.naturalWidth>400)p.style.backgroundImage=`url("${im.src}")`};im.src=`https://i.ytimg.com/vi/${t.yt}/maxresdefault.jpg`}
+ if(x.img)p.style.backgroundImage=hd(x.img);
+ /* the video's own thumbnail: 1280p if it exists, else 640p, else 480p */
+ box._thumb=()=>{const id=t.yt;if(!id)return;(async()=>{for(const n of["maxresdefault","sddefault","hqdefault"]){const u=`https://i.ytimg.com/vi/${id}/${n}.jpg`;
+   const ok=await new Promise(r=>{const im=new Image();im.onload=()=>r(im.naturalWidth>=400);im.onerror=()=>r(false);im.src=u});
+   if(ok){if(t.yt==id&&!p.hidden)p.style.backgroundImage=`url("${u}")`;return}}})()};box._thumb();
  /* with an AnimeThemes video, show one of its own HD frames as the thumbnail */
  box.addEventListener("loadedmetadata",e=>{const v=e.target;if(v.tagName=="VIDEO"&&!v.currentTime&&v.paused&&!t.from)v.currentTime=Math.min(10,v.duration/4)},true);
  box.addEventListener("seeked",e=>{if(e.target.tagName=="VIDEO"&&e.target.paused){p.style.backgroundImage="none";p.style.background="transparent"}},true);
@@ -430,13 +434,13 @@ $("addTier").onclick=()=>{B.tiers.push({id:uid(),n:"New",c:"#cbd5e1"});draw()};
 let armed=0;$("reset").onclick=e=>{const b=e.target;if(armed){clearTimeout(armed);armed=0;b.textContent="Reset";S.boards[S.cur]=fresh().boards[S.cur];draw()}else{b.textContent="Tap again to erase this board";armed=setTimeout(()=>{armed=0;b.textContent="Reset"},3000)}};
 $("save").onclick=async()=>{const W=1000,L=110,w=96,h=134,g=8,per=Math.floor((W-L-g)/(w+g));
  const rows=B.tiers.map(t=>{const it=B.items.filter(x=>x.z==t.id);return{t,it,H:Math.max(1,Math.ceil(it.length/per))*(h+g)+g}});
- const c=el("canvas");c.width=W;c.height=70+rows.reduce((a,r)=>a+r.H+6,0);const q=c.getContext("2d");
- q.fillStyle="#12131a";q.fillRect(0,0,W,c.height);q.fillStyle="#f3f1ea";q.font="600 30px system-ui";q.textBaseline="middle";q.fillText(B.title,12,36,W-24);
+ const c=el("canvas");const CH=70+rows.reduce((a,r)=>a+r.H+6,0);c.width=W*2;c.height=CH*2;const q=c.getContext("2d");q.scale(2,2);q.imageSmoothingQuality="high";
+ q.fillStyle="#12131a";q.fillRect(0,0,W,CH);q.fillStyle="#f3f1ea";q.font="600 30px system-ui";q.textBaseline="middle";q.fillText(B.title,12,36,W-24);
  let y=70;for(const r of rows){q.fillStyle="#1d1f2b";q.fillRect(0,y,W,r.H);q.fillStyle=r.t.c;q.fillRect(0,y,L,r.H);
   q.fillStyle=ink(r.t.c);q.font="800 34px system-ui";q.textAlign="center";q.fillText(r.t.n,L/2,y+r.H/2,L-10);
   for(const [k,x] of r.it.entries()){const px=L+g+k%per*(w+g),py=y+g+Math.floor(k/per)*(h+g);
    q.fillStyle="#2c3042";q.fillRect(px,py,w,h);let ok=false;
-   if(x.img){const m=new Image();m.crossOrigin="anonymous";m.src=x.img;try{await m.decode();q.drawImage(m,px,py,w,h);ok=true}catch{}}
+   if(x.img)for(const u of[x.img.replace("/cover/large/","/cover/extraLarge/"),x.img]){const m=new Image();m.crossOrigin="anonymous";m.src=u;try{await m.decode();q.drawImage(m,px,py,w,h);ok=true;break}catch{}}
    if(!ok||x.th){if(ok){q.fillStyle="#000b";q.fillRect(px,py+h-34,w,34)}q.fillStyle="#f3f1ea";q.font="11px system-ui";q.fillText(x.th?x.th.slug:x.t||"",px+w/2,py+(ok?h-17:h/2),w-6)}}
   q.textAlign="left";y+=r.H+6}
  const im=el("img","out");im.alt="Your tier list";im.src=c.toDataURL("image/png");const r=el("div","row"),blob=await new Promise(ok=>c.toBlob(ok,"image/png")),f=new File([blob],fname(B.title)+".png",{type:"image/png"});
@@ -457,7 +461,7 @@ async function shareLink(){const p=await pack(shareData());return location.origi
 function sharedView(d){const o=el("div");o.id="shared";const top=el("div","row"),h=el("h2",null,d.n||"Tier list");
  const go=btn("Make my own tier list",()=>{o.remove();history.replaceState(null,"",location.pathname+location.search)},"pri");top.append(h,el("span","sp"),go);o.append(top);
  d.t.forEach(([n,c],ti)=>{const r=el("div","tier"),l=el("div","lab"),z=el("div","zone");l.style.background=c;l.style.color=ink(c);l.append(el("div",null,n));r.append(l,z);
-  for(const [t_,name,img,yt] of d.i)if(t_==ti){const e=el("div","it"+(img?" img":""));e.style.cursor=yt?"pointer":"default";e.title=name;if(img)e.style.backgroundImage=`url("${img}")`;e.append(el("span",null,name));
+  for(const [t_,name,img,yt] of d.i)if(t_==ti){const e=el("div","it"+(img?" img":""));e.style.cursor=yt?"pointer":"default";e.title=name;if(img)e.style.backgroundImage=hd(img);e.append(el("span",null,name));
    if(yt){const p=el("i","p","▶");e.append(p);e.onclick=()=>window.open(ytUrl(yt),"_blank","noopener")}z.append(e)}
   o.append(r)});
  o.append(el("p","mut","This is a read-only copy of someone's tier list. Nothing here changes your own list."));document.body.append(o)}
